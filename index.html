@@ -32,10 +32,19 @@
       font-weight: 800;
       letter-spacing: 0.35em;
       margin-left: 0.35em; /* balance the trailing letter-spacing */
-      background: linear-gradient(90deg, var(--fg), var(--accent));
+      background: linear-gradient(90deg, var(--fg), var(--accent), var(--fg), var(--accent), var(--fg));
+      background-size: 200% auto;
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
+      animation: shimmer 4s linear infinite;
+    }
+    @keyframes shimmer {
+      0%   { background-position: 0% center; }
+      100% { background-position: 200% center; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .brand { animation: none; }
     }
     .tagline {
       margin-top: 1.2rem;
@@ -79,7 +88,7 @@
     <div class="brand">ZORVIAH</div>
     <div class="tagline">Coming Soon</div>
     <div class="divider"></div>
-    <p class="ceo">ilhan mansiz jisan <span class="role">(ceo bitch)</span></p>
+    <p class="ceo">ilhan mansiz</p>
     <p class="note">Marketing launches soon. This is a placeholder site for the ZORVIAH brand.</p>
   </main>
   <footer>© ZORVIAH</footer>
