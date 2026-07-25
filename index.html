@@ -3,94 +3,306 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ZORVIAH</title>
-  <meta name="description" content="ZORVIAH — coming soon. Official site." />
+  <title>ZORVIAH — Free AI Background Remover</title>
+  <meta name="description" content="Remove image backgrounds instantly in your browser. Free, private, no signup, no per-image fees. Powered by ZORVIAH." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9C%82%EF%B8%8F%3C/text%3E%3C/svg%3E" />
+
+  <!-- Import map: lets the in-browser AI engine resolve its onnxruntime-web dependency -->
+  <script type="importmap">
+  {
+    "imports": {
+      "onnxruntime-web": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/dist/ort.wasm.bundle.min.mjs",
+      "onnxruntime-web/webgpu": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/dist/ort.webgpu.bundle.min.mjs"
+    }
+  }
+  </script>
+
   <style>
     :root {
       --bg: #0b0b0f;
+      --panel: #14141b;
       --fg: #f5f5f7;
       --accent: #c8a24a;
+      --accent-soft: rgba(200, 162, 74, 0.15);
       --muted: #8a8a92;
+      --good: #4ad295;
+      --radius: 16px;
     }
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body { height: 100%; }
     body {
-      background: var(--bg);
+      background: radial-gradient(1200px 600px at 50% -10%, #1a1a24 0%, var(--bg) 60%);
       color: var(--fg);
-      font-family: "Helvetica Neue", Arial, sans-serif;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      min-height: 100vh;
-      text-align: center;
-      padding: 2rem;
-      letter-spacing: 0.02em;
+      font-family: "Helvetica Neue", Arial, system-ui, sans-serif;
+      line-height: 1.5;
+      padding: 1.5rem;
     }
+    .wrap { max-width: 880px; margin: 0 auto; }
+
+    header { display: flex; align-items: baseline; gap: 0.7rem; margin-bottom: 0.4rem; }
     .brand {
-      font-size: clamp(3rem, 12vw, 7rem);
+      font-size: clamp(1.8rem, 6vw, 2.6rem);
       font-weight: 800;
-      letter-spacing: 0.35em;
-      margin-left: 0.35em; /* balance the trailing letter-spacing */
+      letter-spacing: 0.28em;
       background: linear-gradient(90deg, var(--fg), var(--accent), var(--fg), var(--accent), var(--fg));
       background-size: 200% auto;
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-      animation: shimmer 4s linear infinite;
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      animation: shimmer 6s linear infinite;
     }
-    @keyframes shimmer {
-      0%   { background-position: 0% center; }
-      100% { background-position: 200% center; }
+    @keyframes shimmer { 0% { background-position: 0% center; } 100% { background-position: 200% center; } }
+    @media (prefers-reduced-motion: reduce) { .brand { animation: none; } }
+    .tag { color: var(--muted); font-size: 0.85rem; letter-spacing: 0.05em; }
+
+    h1 { font-size: clamp(1.4rem, 5vw, 2.1rem); margin: 1.2rem 0 0.4rem; font-weight: 700; }
+    .sub { color: var(--muted); margin-bottom: 1.4rem; }
+
+    .drop {
+      border: 2px dashed #2a2a36;
+      border-radius: var(--radius);
+      background: var(--panel);
+      padding: 2.4rem 1.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
     }
-    @media (prefers-reduced-motion: reduce) {
-      .brand { animation: none; }
+    .drop:hover, .drop.drag { border-color: var(--accent); background: var(--accent-soft); }
+    .drop .big { font-size: 1.05rem; font-weight: 600; }
+    .drop .small { color: var(--muted); font-size: 0.85rem; margin-top: 0.4rem; }
+    .drop .icon { font-size: 2.2rem; margin-bottom: 0.5rem; }
+
+    .controls { display: none; margin-top: 1.4rem; }
+    .progress-row { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 1rem; }
+    .bar { flex: 1; height: 8px; background: #20202a; border-radius: 999px; overflow: hidden; }
+    .bar > i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--good)); transition: width .2s; }
+    .status { font-size: 0.85rem; color: var(--muted); min-height: 1.2em; }
+    .status.err { color: #ff6b6b; }
+
+    .result { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 0.5rem; }
+    @media (max-width: 600px) { .result { grid-template-columns: 1fr; } }
+    .card { background: var(--panel); border-radius: var(--radius); padding: 0.8rem; text-align: center; }
+    .card h3 { font-size: 0.8rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.6rem; }
+    .card .imgbox {
+      background:
+        linear-gradient(45deg, #1c1c24 25%, transparent 25%),
+        linear-gradient(-45deg, #1c1c24 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #1c1c24 75%),
+        linear-gradient(-45deg, transparent 75%, #1c1c24 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+      border-radius: 10px; min-height: 200px; display: flex; align-items: center; justify-content: center; overflow: hidden;
     }
-    .tagline {
-      margin-top: 1.2rem;
-      font-size: clamp(0.9rem, 3vw, 1.2rem);
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.3em;
+    .card img { max-width: 100%; max-height: 320px; display: block; }
+    .card .ph { color: var(--muted); font-size: 0.85rem; }
+
+    .bg-opts { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; align-items: center; }
+    .bg-opts .label { color: var(--muted); font-size: 0.85rem; margin-right: 0.2rem; }
+    .chip {
+      border: 1px solid #2a2a36; background: #181820; color: var(--fg);
+      padding: 0.35rem 0.75rem; border-radius: 999px; cursor: pointer; font-size: 0.85rem;
     }
-    .divider {
-      width: 60px;
-      height: 2px;
-      background: var(--accent);
-      margin: 2rem 0;
+    .chip.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+    .chip input[type=color] { width: 22px; height: 22px; border: none; background: none; vertical-align: middle; cursor: pointer; padding: 0; }
+
+    .btn {
+      display: inline-block; border: none; cursor: pointer;
+      background: var(--accent); color: #18120a; font-weight: 700;
+      padding: 0.7rem 1.3rem; border-radius: 10px; font-size: 0.95rem;
+      text-decoration: none;
     }
-    .ceo {
-      font-size: clamp(0.85rem, 2.6vw, 1.05rem);
-      color: var(--fg);
-    }
-    .ceo .role {
-      color: var(--accent);
-      font-weight: 700;
-    }
-    .note {
-      margin-top: 2.5rem;
-      font-size: 0.8rem;
-      color: var(--muted);
-      max-width: 420px;
-      line-height: 1.6;
-    }
-    footer {
-      position: absolute;
-      bottom: 1.5rem;
-      font-size: 0.7rem;
-      color: var(--muted);
-      letter-spacing: 0.2em;
-    }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn.ghost { background: transparent; color: var(--fg); border: 1px solid #2a2a36; }
+    .actions { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.4rem; }
+
+    .why { margin-top: 2rem; background: var(--panel); border-radius: var(--radius); padding: 1.2rem 1.4rem; }
+    .why h2 { font-size: 1.05rem; margin-bottom: 0.8rem; }
+    .why ul { list-style: none; display: grid; gap: 0.6rem; }
+    .why li { display: flex; gap: 0.6rem; align-items: flex-start; font-size: 0.92rem; }
+    .why li .tick { color: var(--good); font-weight: 700; }
+    .why li b { color: var(--accent); }
+
+    footer { margin-top: 2rem; color: var(--muted); font-size: 0.78rem; text-align: center; letter-spacing: 0.05em; }
+    a { color: var(--accent); }
   </style>
 </head>
 <body>
-  <main>
-    <div class="brand">ZORVIAH</div>
-    <div class="tagline">Coming Soon</div>
-    <div class="divider"></div>
-    <p class="ceo">ilhan mansiz</p>
-    <p class="note">Marketing launches soon. This is a placeholder site for the ZORVIAH brand.</p>
-  </main>
-  <footer>© ZORVIAH</footer>
+  <div class="wrap">
+    <header>
+      <div class="brand">ZORVIAH</div>
+      <div class="tag">AI Background Remover</div>
+    </header>
+
+    <h1>Remove backgrounds. Free. In your browser.</h1>
+    <p class="sub">No signup. No per-image fees. Your photo never leaves your device — the AI runs right here on your laptop.</p>
+
+    <div id="drop" class="drop" role="button" tabindex="0" aria-label="Upload an image">
+      <div class="icon">🖼️</div>
+      <div class="big">Drop an image here, or click to choose</div>
+      <div class="small">PNG, JPG, WEBP — works best with a clear subject</div>
+      <input id="file" type="file" accept="image/*" hidden />
+    </div>
+
+    <div id="controls" class="controls">
+      <div class="progress-row">
+        <div class="bar"><i id="bar"></i></div>
+      </div>
+      <div id="status" class="status">Ready.</div>
+
+      <div class="bg-opts">
+        <span class="label">Download background:</span>
+        <button class="chip active" data-bg="transparent">Transparent</button>
+        <button class="chip" data-bg="white">White</button>
+        <button class="chip" data-bg="black">Black</button>
+        <label class="chip" title="Pick a color">Custom <input id="customColor" type="color" value="#6c5ce7" /></label>
+      </div>
+
+      <div class="result">
+        <div class="card">
+          <h3>Original</h3>
+          <div class="imgbox"><img id="origImg" alt="original" /><div id="origPh" class="ph"></div></div>
+        </div>
+        <div class="card">
+          <h3>Cut-out</h3>
+          <div class="imgbox"><img id="resImg" alt="result" /><div id="resPh" class="ph">Processing…</div></div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <a id="download" class="btn" download="zorviah-cutout.png">⬇ Download PNG</a>
+        <button id="again" class="btn ghost">Process another</button>
+      </div>
+    </div>
+
+    <div class="why">
+      <h2>Why people are switching from remove.bg</h2>
+      <ul>
+        <li><span class="tick">✓</span><span><b>Free</b> — remove.bg charges up to ~$0.20 per image. ZORVIAH is free, no credits, no subscription.</span></li>
+        <li><span class="tick">✓</span><span><b>Private</b> — the AI runs on your device. Your image is never uploaded to any server.</span></li>
+        <li><span class="tick">✓</span><span><b>Fast &amp; lean</b> — no bloat, no login wall. Open, drop, done.</span></li>
+        <li><span class="tick">✓</span><span><b>Built by one guy with a laptop</b> — a small competitor that respects your money.</span></li>
+      </ul>
+    </div>
+
+    <footer>© ZORVIAH — a tiny competitor doing things differently.</footer>
+  </div>
+
+  <script type="module">
+    import { removeBackground } from "https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/dist/index.mjs";
+
+    const drop = document.getElementById("drop");
+    const fileInput = document.getElementById("file");
+    const controls = document.getElementById("controls");
+    const bar = document.getElementById("bar");
+    const statusEl = document.getElementById("status");
+    const origImg = document.getElementById("origImg");
+    const resImg = document.getElementById("resImg");
+    const origPh = document.getElementById("origPh");
+    const resPh = document.getElementById("resPh");
+    const download = document.getElementById("download");
+    const again = document.getElementById("again");
+    const customColor = document.getElementById("customColor");
+
+    let resultBlob = null;     // transparent PNG blob from the model
+    let chosenBg = "transparent";
+
+    // ----- upload handlers -----
+    drop.addEventListener("click", () => fileInput.click());
+    drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") fileInput.click(); });
+    fileInput.addEventListener("change", (e) => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+    ["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("drag"); }));
+    ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("drag"); }));
+    drop.addEventListener("drop", (e) => { const f = e.dataTransfer.files[0]; if (f) handleFile(f); });
+
+    // ----- background choice chips -----
+    document.querySelectorAll(".chip[data-bg]").forEach(chip => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll(".chip[data-bg]").forEach(c => c.classList.remove("active"));
+        chip.classList.add("active");
+        chosenBg = chip.dataset.bg;
+        if (resultBlob) renderResult();
+      });
+    });
+    customColor.addEventListener("input", () => {
+      document.querySelectorAll(".chip[data-bg]").forEach(c => c.classList.remove("active"));
+      customColor.closest(".chip").classList.add("active");
+      chosenBg = customColor.value;
+      if (resultBlob) renderResult();
+    });
+
+    again.addEventListener("click", () => {
+      controls.style.display = "none";
+      drop.style.display = "block";
+      fileInput.value = "";
+      resultBlob = null;
+    });
+
+    // ----- core -----
+    async function handleFile(file) {
+      if (!file.type.startsWith("image/")) { setStatus("Please choose an image file.", true); return; }
+      drop.style.display = "none";
+      controls.style.display = "block";
+      bar.style.width = "0%";
+      resPh.textContent = "Processing…";
+      resPh.style.display = "block";
+      resImg.removeAttribute("src");
+
+      // show original
+      const origUrl = URL.createObjectURL(file);
+      origImg.src = origUrl;
+      origPh.style.display = "none";
+
+      setStatus("Loading AI model (first time only, ~10 MB)…");
+      try {
+        const blob = await removeBackground(file, {
+          progress: (key, current, total) => {
+            const pct = total ? Math.round((current / total) * 100) : 0;
+            bar.style.width = pct + "%";
+            const label = { "fetch:": "Downloading model", "compute:": "Removing background" }[key] || "Working";
+            setStatus(`${label}… ${pct}%`);
+          }
+        });
+        resultBlob = blob;
+        bar.style.width = "100%";
+        setStatus("Done ✓");
+        renderResult();
+      } catch (err) {
+        console.error(err);
+        setStatus("Something went wrong: " + (err && err.message ? err.message : err), true);
+        resPh.textContent = "Failed — try another image.";
+      }
+    }
+
+    async function renderResult() {
+      if (!resultBlob) return;
+      resPh.style.display = "none";
+
+      if (chosenBg === "transparent") {
+        const url = URL.createObjectURL(resultBlob);
+        resImg.src = url;
+        download.href = url;
+        download.download = "zorviah-cutout.png";
+        return;
+      }
+
+      const bmp = await createImageBitmap(resultBlob);
+      const canvas = document.createElement("canvas");
+      canvas.width = bmp.width; canvas.height = bmp.height;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = (chosenBg === "custom") ? customColor.value : chosenBg;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(bmp, 0, 0);
+      const outUrl = URL.createObjectURL(resultBlob); // fallback
+      canvas.toBlob((out) => {
+        const url = URL.createObjectURL(out);
+        resImg.src = url;
+        download.href = url;
+        download.download = "zorviah-cutout.png";
+      }, "image/png");
+    }
+
+    function setStatus(msg, isErr) {
+      statusEl.textContent = msg;
+      statusEl.classList.toggle("err", !!isErr);
+    }
+  </script>
 </body>
 </html>
