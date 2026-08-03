@@ -466,12 +466,19 @@
     }
 
     function fastFill(cropCanvas, maskMaskCanvas) {
-      // box-blur the whole crop, composite only masked area (no AI, instant)
+      // box-blur the crop, composite only masked area (no AI, instant)
       const w = cropCanvas.width, h = cropCanvas.height;
       const ctx = cropCanvas.getContext("2d");
       const cd = ctx.getImageData(0, 0, w, h);
       const md = maskMaskCanvas.getContext("2d").getImageData(0, 0, w, h).data;
-      const radius = Math.max(2, Math.round(w / 40));
+      // size the blur kernel to the watermark extent so solid blocks get fully smeared
+      let mw = 0, mh = 0;
+      let minX = Infinity, minY = Infinity, maxX = -1, maxY = -1;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (md[(y * w + x) * 4] > 128) { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+      }
+      if (maxX >= 0) { mw = maxX - minX; mh = maxY - minY; }
+      const radius = Math.max(4, Math.round(Math.max(mw, mh) / 2));
       const tmp = document.createElement("canvas"); tmp.width = w; tmp.height = h;
       const tctx = tmp.getContext("2d");
       tctx.filter = `blur(${radius}px)`;
@@ -536,9 +543,11 @@
           out512 = i2.getContext("2d").getImageData(0, 0, 512, 512);
         }
 
-        // scale 512 result back to ns x ns
+        // scale 512 result back to ns x ns (via a temp canvas — drawImage needs a canvas, not ImageData)
+        const tmp512 = document.createElement("canvas"); tmp512.width = 512; tmp512.height = 512;
+        tmp512.getContext("2d").putImageData(out512, 0, 0);
         const outNs = document.createElement("canvas"); outNs.width = ns; outNs.height = ns;
-        outNs.getContext("2d").drawImage(new ImageData(out512.data, 512, 512), 0, 0, ns, ns);
+        outNs.getContext("2d").drawImage(tmp512, 0, 0, ns, ns);
 
         // composite only masked area into a copy of orig
         const result = document.createElement("canvas"); result.width = natW; result.height = natH;
@@ -559,7 +568,7 @@
           imgProcessing.classList.remove("on");
         }, "image/png");
       } catch (e) {
-        console.error(e);
+        console.error("Watermark removal failed:", e && (e.stack || e.message || e));
         imgProcessing.classList.remove("on");
         imgErr("Could not process. If the AI model failed to load, try Fast mode, or another image.");
       }
