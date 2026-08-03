@@ -3,16 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ZORVIAH — Background Remover</title>
-  <meta name="description" content="Remove image backgrounds instantly, on your device. Free, private, no signup. Powered by ZORVIAH." />
+  <title>ZORVIAH — Watermark Remover</title>
+  <meta name="description" content="Remove watermarks from images and videos for free, in your browser. Private, no signup, no uploads. Powered by ZORVIAH." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9C%82%EF%B8%8F%3C/text%3E%3C/svg%3E" />
 
-  <!-- Import map: lets the in-browser AI engine resolve its onnxruntime-web dependency -->
+  <!-- Import map: lets onnxruntime-web (the in-browser AI engine) resolve its wasm -->
   <script type="importmap">
   {
     "imports": {
-      "onnxruntime-web": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/dist/ort.wasm.bundle.min.mjs",
-      "onnxruntime-web/webgpu": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/dist/ort.webgpu.bundle.min.mjs"
+      "onnxruntime-web": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/dist/ort.wasm.bundle.min.mjs"
     }
   }
   </script>
@@ -27,6 +26,7 @@
       --ink: #1c1c1e;
       --muted: #8e8e93;
       --red: #ff3b30;
+      --green: #34c759;
       --radius: 16px;
     }
     * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -43,263 +43,708 @@
     .app { width: 100%; max-width: 460px; }
 
     .brand {
-      text-align: center;
-      font-size: 0.72rem;
-      letter-spacing: 0.32em;
-      text-transform: uppercase;
-      color: var(--muted);
-      font-weight: 600;
-      margin-bottom: 0.35rem;
+      text-align: center; font-size: 0.72rem; letter-spacing: 0.32em;
+      text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: 0.35rem;
     }
-    .title {
-      text-align: center;
-      font-size: 1.7rem;
-      font-weight: 700;
-      margin-bottom: 1.2rem;
-      letter-spacing: -0.01em;
-    }
+    .title { text-align: center; font-size: 1.7rem; font-weight: 700; letter-spacing: -0.01em; }
+    .subtitle { text-align: center; font-size: 0.82rem; color: var(--muted); margin-bottom: 1rem; }
 
-    /* Image display card (mirrors SwiftUI RoundedRectangle) */
+    /* Tabs */
+    .tabs { display: flex; background: var(--card-soft); border-radius: 12px; padding: 4px; margin-bottom: 1.1rem; }
+    .tab {
+      flex: 1; border: none; background: transparent; color: var(--ink);
+      padding: 0.6rem 1rem; border-radius: 9px; font-size: 0.95rem; font-weight: 600;
+      cursor: pointer; font-family: inherit; transition: background .15s, color .15s;
+    }
+    .tab.active { background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+
+    .panel { display: block; }
+    .panel[hidden] { display: none; }
+
+    /* Stage (drop / preview area) */
     .stage {
-      position: relative;
-      background: var(--card-soft);
-      border-radius: var(--radius);
-      height: 350px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-      cursor: pointer;
-      transition: background .15s;
+      position: relative; background: var(--card-soft); border-radius: var(--radius);
+      min-height: 300px; display: flex; align-items: center; justify-content: center;
+      overflow: hidden; cursor: pointer; transition: background .15s; padding: 0.5rem;
     }
     .stage:active { background: #dedee3; }
-    .stage img {
-      max-width: 100%;
-      max-height: 340px;
-      object-fit: contain;
-      display: block;
-    }
-    .placeholder { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; color: var(--muted); }
+    .stage canvas, .stage video, .stage img { max-width: 100%; max-height: 460px; display: block; border-radius: 10px; }
+    .placeholder { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; color: var(--muted); text-align: center; padding: 1rem; }
     .placeholder .ico { font-size: 46px; line-height: 1; }
     .placeholder .txt { font-size: 0.92rem; }
 
     .processing {
-      position: absolute; inset: 0;
-      display: none;
-      align-items: center; justify-content: center;
-      flex-direction: column; gap: 0.7rem;
-      background: rgba(255,255,255,0.55);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      border-radius: var(--radius);
-      font-size: 0.92rem; color: var(--ink); font-weight: 500;
+      position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+      flex-direction: column; gap: 0.7rem; background: rgba(255,255,255,0.6);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      border-radius: var(--radius); font-size: 0.92rem; font-weight: 500; text-align: center; padding: 1rem;
     }
     .processing.on { display: flex; }
-    .spinner {
-      width: 26px; height: 26px;
-      border: 3px solid rgba(0,0,0,0.15);
-      border-top-color: var(--blue);
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-    }
+    .spinner { width: 26px; height: 26px; border: 3px solid rgba(0,0,0,0.15); border-top-color: var(--blue); border-radius: 50%; animation: spin 0.8s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
+    .progressbar { width: 70%; height: 6px; background: rgba(0,0,0,0.12); border-radius: 999px; overflow: hidden; }
+    .progressbar > div { height: 100%; width: 0%; background: var(--blue); transition: width .15s; }
     @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }
 
-    .error {
-      color: var(--red);
-      font-size: 0.8rem;
-      text-align: center;
-      margin-top: 0.6rem;
-      min-height: 1em;
-    }
+    .error { color: var(--red); font-size: 0.8rem; text-align: center; margin-top: 0.6rem; min-height: 1em; }
+    .hint { color: var(--muted); font-size: 0.74rem; text-align: center; margin-top: 0.7rem; line-height: 1.45; }
 
-    /* Background picker (compact, only when result exists) */
-    .bgpick {
-      display: none;
-      gap: 0.4rem;
-      margin-top: 1rem;
-      justify-content: center;
-      flex-wrap: wrap;
+    /* Toolbar row */
+    .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.9rem; justify-content: center; }
+    .tool {
+      border: 1px solid var(--card-soft); background: var(--card); color: var(--ink);
+      padding: 0.45rem 0.8rem; border-radius: 999px; font-size: 0.82rem; cursor: pointer; font-family: inherit;
     }
-    .bgpick.on { display: flex; }
-    .seg {
-      border: 1px solid var(--card-soft);
-      background: var(--card);
-      color: var(--ink);
-      padding: 0.4rem 0.85rem;
-      border-radius: 999px;
-      font-size: 0.85rem;
-      cursor: pointer;
-    }
-    .seg.active { background: var(--blue); color: #fff; border-color: var(--blue); }
-    .seg input[type=color] { width: 18px; height: 18px; border: none; background: none; vertical-align: middle; padding: 0; cursor: pointer; }
+    .tool.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .tool input[type=range] { vertical-align: middle; }
+    .slider-wrap { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: var(--muted); }
 
-    /* Buttons (mirror SwiftUI buttons) */
-    .actions { display: flex; gap: 0.75rem; margin-top: 1.1rem; }
+    /* Buttons */
+    .actions { display: flex; gap: 0.75rem; margin-top: 1rem; }
     .btn {
-      flex: 1;
-      border: none;
-      border-radius: 12px;
-      padding: 0.85rem 1rem;
-      font-size: 1rem;
-      font-weight: 600;
-      cursor: pointer;
-      display: flex; align-items: center; justify-content: center; gap: 0.4rem;
-      font-family: inherit;
-      transition: background .15s, opacity .15s;
+      flex: 1; border: none; border-radius: 12px; padding: 0.85rem 1rem; font-size: 1rem; font-weight: 600;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 0.4rem;
+      font-family: inherit; transition: background .15s, opacity .15s;
     }
     .btn:active { opacity: 0.85; }
     .btn-blue { background: var(--blue); color: #fff; }
     .btn-blue:hover { background: var(--blue-press); }
     .btn-gray { background: var(--card-soft); color: var(--ink); }
-    .btn-download { display: none; margin-top: 0.75rem; width: 100%; }
+    .btn-download { display: none; margin-top: 0.75rem; width: 100%; text-decoration: none; }
     .btn-download.on { display: flex; }
 
-    .foot {
-      text-align: center;
-      color: var(--muted);
-      font-size: 0.72rem;
-      margin-top: 1.6rem;
-      line-height: 1.5;
-    }
+    .foot { text-align: center; color: var(--muted); font-size: 0.72rem; margin-top: 1.6rem; line-height: 1.5; }
     .foot a { color: var(--blue); text-decoration: none; }
+
+    .seg-row { display: flex; gap: 0.4rem; margin-top: 0.9rem; justify-content: center; flex-wrap: wrap; }
+    .seg { border: 1px solid var(--card-soft); background: var(--card); color: var(--ink); padding: 0.4rem 0.85rem; border-radius: 999px; font-size: 0.85rem; cursor: pointer; font-family: inherit; }
+    .seg.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .seg input[type=color] { width: 18px; height: 18px; border: none; background: none; vertical-align: middle; padding: 0; cursor: pointer; }
   </style>
 </head>
 <body>
   <div class="app">
     <div class="brand">ZORVIAH</div>
-    <div class="title">Background Remover</div>
+    <div class="title">Watermark Remover</div>
+    <div class="subtitle">Free · private · runs in your browser</div>
 
-    <div id="stage" class="stage" role="button" tabindex="0" aria-label="Select a photo">
-      <div id="placeholder" class="placeholder">
-        <div class="ico">🖼️</div>
-        <div class="txt">Select a photo to remove background</div>
+    <div class="tabs">
+      <button class="tab active" data-tab="image">Image</button>
+      <button class="tab" data-tab="video">Video</button>
+    </div>
+
+    <!-- ===================== IMAGE PANEL ===================== -->
+    <section id="panel-image" class="panel">
+      <div id="imgStage" class="stage" role="button" tabindex="0" aria-label="Select an image">
+        <div class="placeholder">
+          <div class="ico">🖼️</div>
+          <div class="txt">Tap to choose an image,<br/>then brush over the watermark</div>
+        </div>
+        <canvas id="imgCanvas" style="display:none"></canvas>
       </div>
-      <img id="preview" alt="preview" style="display:none" />
-      <div id="processing" class="processing">
+
+      <div class="toolbar" id="imgTools" style="display:none">
+        <span class="slider-wrap">Brush
+          <input id="brushSize" type="range" min="4" max="80" value="24" />
+        </span>
+        <button class="tool" id="autoWm">Auto (bottom-right)</button>
+        <button class="tool" id="undoBtn">Undo</button>
+        <button class="tool" id="clearBtn">Clear</button>
+      </div>
+
+      <div class="seg-row" id="imgModeRow" style="display:none">
+        <button class="seg active" data-mode="ai">AI (best)</button>
+        <button class="seg" data-mode="fast">Fast (no download)</button>
+      </div>
+
+      <div id="imgProcessing" class="processing">
+        <div class="spinner" id="imgSpinner"></div>
+        <div id="imgProcText">Working…</div>
+        <div class="progressbar" id="imgProgWrap" style="display:none"><div id="imgProg"></div></div>
+      </div>
+
+      <div id="imgError" class="error"></div>
+
+      <a id="imgDownload" class="btn btn-blue btn-download" download="zorviah-clean.png">⬇ Download clean image</a>
+
+      <div class="actions">
+        <button id="imgSelect" class="btn btn-blue">📷 Choose Image</button>
+        <button id="imgRemove" class="btn btn-blue" style="display:none">✨ Remove Watermark</button>
+        <button id="imgReset" class="btn btn-gray" style="display:none">↺ Reset</button>
+      </div>
+
+      <input id="imgFile" type="file" accept="image/*" hidden />
+      <div class="hint">Tip: Gemini's visible logo usually sits bottom-right. Brush over it — the AI fills the spot.
+        Note: Gemini also bakes in an invisible SynthID tag that normal editing can't erase.</div>
+    </section>
+
+    <!-- ===================== VIDEO PANEL ===================== -->
+    <section id="panel-video" class="panel" hidden>
+      <div id="vidStage" class="stage" role="button" tabindex="0" aria-label="Select a video">
+        <div class="placeholder">
+          <div class="ico">🎬</div>
+          <div class="txt">Tap to choose a video,<br/>then drag a box over the watermark</div>
+        </div>
+        <video id="vidCanvas" style="display:none" playsinline muted></video>
+      </div>
+
+      <canvas id="vidRegion" style="display:none; max-width:100%; margin-top:0.6rem; border-radius:10px; cursor:crosshair; touch-action:none;"></canvas>
+
+      <div class="seg-row" id="vidMethodRow" style="display:none">
+        <button class="seg active" data-method="blur">Blur</button>
+        <button class="seg" data-method="pixelate">Pixelate</button>
+        <button class="seg" data-method="cover">Cover</button>
+        <label class="seg">Color <input id="vidColor" type="color" value="#000000" /></label>
+      </div>
+      <div class="toolbar" id="vidTools" style="display:none">
+        <span class="slider-wrap">Strength
+          <input id="vidStrength" type="range" min="1" max="30" value="10" />
+        </span>
+      </div>
+
+      <div id="vidProcessing" class="processing">
         <div class="spinner"></div>
-        <div>Removing Background…</div>
+        <div id="vidProcText">Processing…</div>
       </div>
-    </div>
-    <div id="error" class="error"></div>
 
-    <div id="bgpick" class="bgpick">
-      <button class="seg active" data-bg="transparent">Transparent</button>
-      <button class="seg" data-bg="white">White</button>
-      <button class="seg" data-bg="black">Black</button>
-      <label class="seg">Color <input id="customColor" type="color" value="#6c5ce7" /></label>
-    </div>
+      <div id="vidError" class="error"></div>
 
-    <a id="download" class="btn btn-blue btn-download" download="zorviah-cutout.png">⬇ Download</a>
+      <a id="vidDownload" class="btn btn-blue btn-download" download="zorviah-clean.webm">⬇ Download clean video</a>
 
-    <div class="actions">
-      <button id="selectBtn" class="btn btn-blue">📷 Select Photo</button>
-      <button id="resetBtn" class="btn btn-gray" style="display:none">↺ Reset</button>
-    </div>
+      <div class="actions">
+        <button id="vidSelect" class="btn btn-blue">🎞️ Choose Video</button>
+        <button id="vidProcess" class="btn btn-blue" style="display:none">⚙ Process</button>
+        <button id="vidReset" class="btn btn-gray" style="display:none">↺ Reset</button>
+      </div>
 
-    <input id="file" type="file" accept="image/*" hidden />
-    <div class="foot">Free · private · runs on your device. A tiny competitor to remove.bg.</div>
+      <input id="vidFile" type="file" accept="video/*" hidden />
+      <div class="hint">Drag a box over the watermark, pick an effect, then Process. The clip is re-encoded in your
+        browser. Output is <b>.webm</b> and original audio is dropped (browser limit). This is a cover-up, not a true AI erase.</div>
+    </section>
+
+    <div class="foot">Free · private · runs on your device. A ZORVIAH tool.</div>
   </div>
 
   <script type="module">
-    import { removeBackground } from "https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/dist/index.mjs";
+    import * as ort from "onnxruntime-web";
 
-    const stage = document.getElementById("stage");
-    const placeholder = document.getElementById("placeholder");
-    const preview = document.getElementById("preview");
-    const processing = document.getElementById("processing");
-    const errorEl = document.getElementById("error");
-    const bgpick = document.getElementById("bgpick");
-    const customColor = document.getElementById("customColor");
-    const download = document.getElementById("download");
-    const selectBtn = document.getElementById("selectBtn");
-    const resetBtn = document.getElementById("resetBtn");
-    const fileInput = document.getElementById("file");
+    /* ---------- shared helpers ---------- */
+    const $ = (id) => document.getElementById(id);
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-    let resultBlob = null;
-    let chosenBg = "transparent";
-
-    function setError(msg) { errorEl.textContent = msg || ""; }
-    function showProcessing(on) { processing.classList.toggle("on", on); }
-
-    function openPicker() { fileInput.click(); }
-    stage.addEventListener("click", openPicker);
-    stage.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPicker(); } });
-    selectBtn.addEventListener("click", openPicker);
-    fileInput.addEventListener("change", (e) => { if (e.target.files[0]) handleFile(e.target.files[0]); });
-
-    resetBtn.addEventListener("click", () => {
-      resultBlob = null;
-      preview.style.display = "none";
-      placeholder.style.display = "flex";
-      bgpick.classList.remove("on");
-      download.classList.remove("on");
-      resetBtn.style.display = "none";
-      setError("");
-      fileInput.value = "";
-    });
-
-    document.querySelectorAll(".seg[data-bg]").forEach(seg => {
-      seg.addEventListener("click", () => {
-        document.querySelectorAll(".seg[data-bg]").forEach(s => s.classList.remove("active"));
-        seg.classList.add("active");
-        chosenBg = seg.dataset.bg;
-        if (resultBlob) renderResult();
+    /* ---------- tab switching ---------- */
+    document.querySelectorAll(".tab").forEach((t) => {
+      t.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((x) => x.classList.remove("active"));
+        t.classList.add("active");
+        const which = t.dataset.tab;
+        $("panel-image").hidden = which !== "image";
+        $("panel-video").hidden = which !== "video";
       });
     });
-    customColor.addEventListener("input", () => {
-      document.querySelectorAll(".seg[data-bg]").forEach(s => s.classList.remove("active"));
-      customColor.closest(".seg").classList.add("active");
-      chosenBg = customColor.value;
-      if (resultBlob) renderResult();
+
+    /* ============================================================
+       IMAGE TAB
+       ============================================================ */
+    const MODEL_URL = "https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx";
+    const MAX_EDIT_W = 440, MAX_EDIT_H = 460, MAX_PROC = 2048;
+
+    const imgStage = $("imgStage"), imgCanvas = $("imgCanvas"), imgFile = $("imgFile");
+    const imgTools = $("imgTools"), imgModeRow = $("imgModeRow");
+    const imgProcessing = $("imgProcessing"), imgProcText = $("imgProcText");
+    const imgProgWrap = $("imgProgWrap"), imgProg = $("imgProg");
+    const imgError = $("imgError"), imgDownload = $("imgDownload");
+    const brushSize = $("brushSize");
+    let mode = "ai";
+
+    let origCanvas = null;       // working original (capped at MAX_PROC)
+    let natW = 0, natH = 0;
+    let dispW = 0, dispH = 0;    // editor canvas size
+    let maskCanvas = null;       // same size as imgCanvas, white = remove
+    let drawing = false, lastX = 0, lastY = 0;
+    let undoStack = [];
+    let session = null;
+
+    function imgErr(m) { imgError.textContent = m || ""; }
+
+    function openImgPicker() { imgFile.click(); }
+    imgStage.addEventListener("click", () => { if (!origCanvas) openImgPicker(); });
+    imgStage.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !origCanvas) { e.preventDefault(); openImgPicker(); } });
+    $("imgSelect").addEventListener("click", openImgPicker);
+    imgFile.addEventListener("change", (e) => { if (e.target.files[0]) loadImage(e.target.files[0]); });
+
+    function loadImage(file) {
+      if (!file.type.startsWith("image/")) { imgErr("Please choose an image file."); return; }
+      imgErr("");
+      const url = URL.createObjectURL(file);
+      const im = new Image();
+      im.onload = () => {
+        // cap working resolution
+        let w = im.naturalWidth, h = im.naturalHeight;
+        const sc = Math.min(1, MAX_PROC / Math.max(w, h));
+        w = Math.round(w * sc); h = Math.round(h * sc);
+        natW = w; natH = h;
+        origCanvas = document.createElement("canvas");
+        origCanvas.width = w; origCanvas.height = h;
+        origCanvas.getContext("2d").drawImage(im, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        setupEditor();
+      };
+      im.onerror = () => imgErr("Could not read that image.");
+      im.src = url;
+    }
+
+    function setupEditor() {
+      const sc = Math.min(MAX_EDIT_W / natW, MAX_EDIT_H / natH, 1);
+      dispW = Math.round(natW * sc); dispH = Math.round(natH * sc);
+      imgCanvas.width = dispW; imgCanvas.height = dispH;
+      imgCanvas.style.display = "block";
+      imgStage.querySelector(".placeholder").style.display = "none";
+      imgTools.style.display = "flex";
+      imgModeRow.style.display = "flex";
+      $("imgRemove").style.display = "flex";
+      $("imgReset").style.display = "flex";
+      imgDownload.classList.remove("on");
+
+      maskCanvas = document.createElement("canvas");
+      maskCanvas.width = dispW; maskCanvas.height = dispH;
+      undoStack = [];
+      redrawEditor();
+    }
+
+    function redrawEditor() {
+      const ctx = imgCanvas.getContext("2d");
+      ctx.clearRect(0, 0, dispW, dispH);
+      ctx.drawImage(origCanvas, 0, 0, dispW, dispH);
+      // overlay red wherever mask is set
+      const mctx = maskCanvas.getContext("2d");
+      const md = mctx.getImageData(0, 0, dispW, dispH).data;
+      ctx.save();
+      ctx.globalAlpha = 0.5;
+      ctx.fillStyle = "#ff3b30";
+      for (let y = 0; y < dispH; y++) {
+        for (let x = 0; x < dispW; x++) {
+          if (md[(y * dispW + x) * 4] > 128) ctx.fillRect(x, y, 1, 1);
+        }
+      }
+      ctx.restore();
+    }
+
+    function paintAt(x, y) {
+      const r = +brushSize.value;
+      // visible red
+      const ctx = imgCanvas.getContext("2d");
+      ctx.save(); ctx.globalAlpha = 0.5; ctx.fillStyle = "#ff3b30";
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      // mask white
+      const mctx = maskCanvas.getContext("2d");
+      mctx.fillStyle = "#fff";
+      mctx.beginPath(); mctx.arc(x, y, r, 0, Math.PI * 2); mctx.fill();
+    }
+
+    function posFromEvent(e) {
+      const rect = imgCanvas.getBoundingClientRect();
+      const cx = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+      const cy = (e.touches ? e.touches[0].clientY : e.clientY) - rect.top;
+      return { x: cx * (dispW / rect.width), y: cy * (dispH / rect.height) };
+    }
+
+    function pushUndo() {
+      try { undoStack.push(maskCanvas.toDataURL()); if (undoStack.length > 12) undoStack.shift(); } catch (e) {}
+    }
+
+    function startDraw(e) {
+      if (!maskCanvas) return;
+      e.preventDefault();
+      pushUndo();
+      drawing = true;
+      const p = posFromEvent(e); lastX = p.x; lastY = p.y; paintAt(p.x, p.y);
+    }
+    function moveDraw(e) {
+      if (!drawing) return;
+      e.preventDefault();
+      const p = posFromEvent(e);
+      // line between last and current
+      const steps = Math.max(1, Math.hypot(p.x - lastX, p.y - lastY) / 2);
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        paintAt(lastX + (p.x - lastX) * t, lastY + (p.y - lastY) * t);
+      }
+      lastX = p.x; lastY = p.y;
+    }
+    function endDraw() {
+      if (!drawing) return;
+      drawing = false; redrawEditor();
+    }
+    imgCanvas.addEventListener("mousedown", startDraw);
+    imgCanvas.addEventListener("mousemove", moveDraw);
+    window.addEventListener("mouseup", endDraw);
+    imgCanvas.addEventListener("touchstart", startDraw, { passive: false });
+    imgCanvas.addEventListener("touchmove", moveDraw, { passive: false });
+    imgCanvas.addEventListener("touchend", endDraw);
+
+    $("undoBtn").addEventListener("click", () => {
+      if (!undoStack.length) return;
+      const data = undoStack.pop();
+      const img = new Image();
+      img.onload = () => { maskCanvas.getContext("2d").drawImage(img, 0, 0); redrawEditor(); };
+      img.src = data;
+    });
+    $("clearBtn").addEventListener("click", () => {
+      pushUndo();
+      maskCanvas.getContext("2d").clearRect(0, 0, dispW, dispH);
+      redrawEditor();
+    });
+    $("autoWm").addEventListener("click", () => {
+      pushUndo();
+      const mctx = maskCanvas.getContext("2d");
+      mctx.fillStyle = "#fff";
+      mctx.fillRect(dispW * 0.82, dispH * 0.82, dispW * 0.18, dispH * 0.18);
+      redrawEditor();
+    });
+    imgModeRow.querySelectorAll(".seg").forEach((s) => {
+      s.addEventListener("click", () => {
+        imgModeRow.querySelectorAll(".seg").forEach((x) => x.classList.remove("active"));
+        s.classList.add("active"); mode = s.dataset.mode;
+      });
     });
 
-    async function handleFile(file) {
-      if (!file.type.startsWith("image/")) { setError("Please choose an image file."); return; }
-      setError("");
-      placeholder.style.display = "none";
-      preview.style.display = "block";
-      preview.src = URL.createObjectURL(file);
-      showProcessing(true);
+    $("imgReset").addEventListener("click", () => {
+      origCanvas = null; maskCanvas = null; undoStack = [];
+      imgCanvas.style.display = "none";
+      imgStage.querySelector(".placeholder").style.display = "flex";
+      imgTools.style.display = "none"; imgModeRow.style.display = "none";
+      $("imgRemove").style.display = "none"; $("imgReset").style.display = "none";
+      imgDownload.classList.remove("on"); imgErr("");
+    });
+
+    async function getSession(onProgress) {
+      if (session) return session;
+      const resp = await fetch(MODEL_URL);
+      if (!resp.ok) throw new Error("model " + resp.status);
+      const total = +resp.headers.get("content-length") || 0;
+      const reader = resp.body.getReader();
+      const chunks = []; let rec = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value); rec += value.length;
+        if (total) onProgress(rec / total * 0.95);
+      }
+      const buf = new Uint8Array(rec); let off = 0;
+      for (const c of chunks) { buf.set(c, off); off += c.length; }
+      session = await ort.InferenceSession.create(buf, { executionProviders: ["wasm"] });
+      onProgress(1);
+      return session;
+    }
+
+    async function lamaRun(img512, mask512) {
+      const sess = await getSession((p) => { imgProg.style.width = (p * 100).toFixed(0) + "%"; });
+      const id = img512.getContext("2d").getImageData(0, 0, 512, 512).data;
+      const md = mask512.getContext("2d").getImageData(0, 0, 512, 512).data;
+      const im = new Float32Array(3 * 512 * 512);
+      const mk = new Float32Array(512 * 512);
+      for (let i = 0; i < 512 * 512; i++) {
+        im[i] = id[i * 4] / 255;
+        im[i + 512 * 512] = id[i * 4 + 1] / 255;
+        im[i + 2 * 512 * 512] = id[i * 4 + 2] / 255;
+        mk[i] = md[i * 4] > 128 ? 1 : 0;
+      }
+      const out = await sess.run({
+        image: new ort.Tensor("float32", im, [1, 3, 512, 512]),
+        mask: new ort.Tensor("float32", mk, [1, 1, 512, 512]),
+      });
+      const o = out.output.data;
+      const res = new Uint8ClampedArray(512 * 512 * 4);
+      for (let i = 0; i < 512 * 512; i++) {
+        res[i * 4] = clamp(o[i], 0, 255);
+        res[i * 4 + 1] = clamp(o[i + 512 * 512], 0, 255);
+        res[i * 4 + 2] = clamp(o[i + 2 * 512 * 512], 0, 255);
+        res[i * 4 + 3] = 255;
+      }
+      return new ImageData(res, 512, 512);
+    }
+
+    function fastFill(cropCanvas, maskMaskCanvas) {
+      // box-blur the whole crop, composite only masked area (no AI, instant)
+      const w = cropCanvas.width, h = cropCanvas.height;
+      const ctx = cropCanvas.getContext("2d");
+      const cd = ctx.getImageData(0, 0, w, h);
+      const md = maskMaskCanvas.getContext("2d").getImageData(0, 0, w, h).data;
+      const radius = Math.max(2, Math.round(w / 40));
+      const tmp = document.createElement("canvas"); tmp.width = w; tmp.height = h;
+      const tctx = tmp.getContext("2d");
+      tctx.filter = `blur(${radius}px)`;
+      tctx.drawImage(cropCanvas, 0, 0);
+      tctx.filter = "none";
+      const blurred = tctx.getImageData(0, 0, w, h).data;
+      for (let i = 0; i < w * h; i++) {
+        if (md[i * 4] > 128) { cd.data[i * 4] = blurred[i * 4]; cd.data[i * 4 + 1] = blurred[i * 4 + 1]; cd.data[i * 4 + 2] = blurred[i * 4 + 2]; }
+      }
+      ctx.putImageData(cd, 0, 0);
+    }
+
+    async function removeWatermark() {
+      imgErr("");
+      if (!maskCanvas) return;
+      const mctx = maskCanvas.getContext("2d");
+      const md = mctx.getImageData(0, 0, dispW, dispH).data;
+      let minX = Infinity, minY = Infinity, maxX = -1, maxY = -1;
+      for (let y = 0; y < dispH; y++) for (let x = 0; x < dispW; x++) {
+        if (md[(y * dispW + x) * 4] > 128) { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+      }
+      if (maxX < 0) { imgErr("Brush over the watermark first."); return; }
+
+      imgProcessing.classList.add("on");
+      imgProcText.textContent = mode === "ai" ? "Loading AI model (one-time)…" : "Removing…";
+      if (mode === "ai") imgProgWrap.style.display = "block"; else imgProgWrap.style.display = "none";
+
       try {
-        const blob = await removeBackground(file, {
-          progress: () => {}
-        });
-        resultBlob = blob;
-        showProcessing(false);
-        renderResult();
-      } catch (err) {
-        showProcessing(false);
-        console.error(err);
-        setError("Could not process this image. Try another one.");
+        const bw = maxX - minX, bh = maxY - minY;
+        const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+        let s = Math.max(bw, bh) * 1.3;
+        s = Math.min(s, dispW, dispH);
+        let x0 = clamp(cx - s / 2, 0, dispW - s);
+        let y0 = clamp(cy - s / 2, 0, dispH - s);
+        const natScale = natW / dispW;
+        let nx0 = clamp(Math.round(x0 * natScale), 0, natW);
+        let ny0 = clamp(Math.round(y0 * natScale), 0, natH);
+        let ns = clamp(Math.round(s * natScale), 1, Math.min(natW - nx0, natH - ny0));
+
+        // build natural-resolution crop + mask crop
+        const crop = origCanvas.getContext("2d").getImageData(nx0, ny0, ns, ns);
+        const natMask = document.createElement("canvas"); natMask.width = natW; natMask.height = natH;
+        natMask.getContext("2d").drawImage(maskCanvas, 0, 0, natW, natH);
+        const maskCrop = natMask.getContext("2d").getImageData(nx0, ny0, ns, ns);
+
+        // 512 inputs
+        const i512 = document.createElement("canvas"); i512.width = 512; i512.height = 512;
+        const m512 = document.createElement("canvas"); m512.width = 512; m512.height = 512;
+        i512.getContext("2d").drawImage(cropToCanvas(crop), 0, 0, 512, 512);
+        m512.getContext("2d").drawImage(cropToCanvas(maskCrop), 0, 0, 512, 512);
+
+        let out512;
+        if (mode === "ai") {
+          imgProcText.textContent = "AI is removing the watermark…";
+          out512 = await lamaRun(i512, m512);
+        } else {
+          const i2 = document.createElement("canvas"); i2.width = 512; i2.height = 512;
+          i2.getContext("2d").drawImage(i512, 0, 0);
+          const m2 = document.createElement("canvas"); m2.width = 512; m2.height = 512;
+          m2.getContext("2d").drawImage(m512, 0, 0);
+          fastFill(i2, m2);
+          out512 = i2.getContext("2d").getImageData(0, 0, 512, 512);
+        }
+
+        // scale 512 result back to ns x ns
+        const outNs = document.createElement("canvas"); outNs.width = ns; outNs.height = ns;
+        outNs.getContext("2d").drawImage(new ImageData(out512.data, 512, 512), 0, 0, ns, ns);
+
+        // composite only masked area into a copy of orig
+        const result = document.createElement("canvas"); result.width = natW; result.height = natH;
+        const rctx = result.getContext("2d");
+        rctx.drawImage(origCanvas, 0, 0);
+        const rImg = rctx.getImageData(nx0, ny0, ns, ns);
+        const mc = maskCrop.data;
+        const oN = outNs.getContext("2d").getImageData(0, 0, ns, ns).data;
+        for (let i = 0; i < ns * ns; i++) {
+          if (mc[i * 4] > 128) { rImg.data[i * 4] = oN[i * 4]; rImg.data[i * 4 + 1] = oN[i * 4 + 1]; rImg.data[i * 4 + 2] = oN[i * 4 + 2]; }
+        }
+        rctx.putImageData(rImg, nx0, ny0);
+
+        result.toBlob((blob) => {
+          const url = URL.createObjectURL(blob);
+          imgDownload.href = url;
+          imgDownload.classList.add("on");
+          imgProcessing.classList.remove("on");
+        }, "image/png");
+      } catch (e) {
+        console.error(e);
+        imgProcessing.classList.remove("on");
+        imgErr("Could not process. If the AI model failed to load, try Fast mode, or another image.");
       }
     }
 
-    async function renderResult() {
-      if (!resultBlob) return;
-      bgpick.classList.add("on");
-      download.classList.add("on");
-      resetBtn.style.display = "flex";
-
-      if (chosenBg === "transparent") {
-        const url = URL.createObjectURL(resultBlob);
-        preview.src = url;
-        download.href = url;
-        return;
-      }
-      const bmp = await createImageBitmap(resultBlob);
-      const canvas = document.createElement("canvas");
-      canvas.width = bmp.width; canvas.height = bmp.height;
-      const ctx = canvas.getContext("2d");
-      ctx.fillStyle = (chosenBg === "custom") ? customColor.value : chosenBg;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(bmp, 0, 0);
-      canvas.toBlob((out) => {
-        const url = URL.createObjectURL(out);
-        preview.src = url;
-        download.href = url;
-      }, "image/png");
+    function cropToCanvas(imageData) {
+      const c = document.createElement("canvas"); c.width = imageData.width; c.height = imageData.height;
+      c.getContext("2d").putImageData(imageData, 0, 0); return c;
     }
+
+    $("imgRemove").addEventListener("click", removeWatermark);
+
+    /* ============================================================
+       VIDEO TAB
+       ============================================================ */
+    const vidStage = $("vidStage"), vidEl = $("vidCanvas"), vidFile = $("vidFile");
+    const vidRegion = $("vidRegion"), vidMethodRow = $("vidMethodRow"), vidTools = $("vidTools");
+    const vidProcessing = $("vidProcessing"), vidProcText = $("vidProcText");
+    const vidError = $("vidError"), vidDownload = $("vidDownload");
+    const vidStrength = $("vidStrength"), vidColor = $("vidColor");
+    let vidMethod = "blur";
+    let vidURL = null, vW = 0, vH = 0, vDispW = 0, vDispH = 0;
+    let box = null; // {x,y,w,h} in displayed-region-canvas coords
+    let drawingBox = false, boxStart = null;
+
+    function vidErr(m) { vidError.textContent = m || ""; }
+    function openVidPicker() { vidFile.click(); }
+    vidStage.addEventListener("click", () => { if (!vidURL) openVidPicker(); });
+    vidStage.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !vidURL) { e.preventDefault(); openVidPicker(); } });
+    $("vidSelect").addEventListener("click", openVidPicker);
+    vidFile.addEventListener("change", (e) => { if (e.target.files[0]) loadVideo(e.target.files[0]); });
+
+    function loadVideo(file) {
+      if (!file.type.startsWith("video/")) { vidErr("Please choose a video file."); return; }
+      vidErr("");
+      if (vidURL) URL.revokeObjectURL(vidURL);
+      vidURL = URL.createObjectURL(file);
+      vidEl.src = vidURL;
+      vidEl.addEventListener("loadedmetadata", () => {
+        vW = vidEl.videoWidth; vH = vidEl.videoHeight;
+        const sc = Math.min(440 / vW, 460 / vH, 1);
+        vDispW = Math.round(vW * sc); vDispH = Math.round(vH * sc);
+        vidEl.style.display = "block";
+        vidStage.querySelector(".placeholder").style.display = "none";
+        // region editor canvas
+        vidRegion.width = vDispW; vidRegion.height = vDispH;
+        vidRegion.style.display = "block";
+        vidMethodRow.style.display = "flex"; vidTools.style.display = "flex";
+        $("vidProcess").style.display = "flex"; $("vidReset").style.display = "flex";
+        vidDownload.classList.remove("on");
+        box = null;
+        drawRegion();
+      }, { once: true });
+    }
+
+    function drawRegion() {
+      const ctx = vidRegion.getContext("2d");
+      ctx.clearRect(0, 0, vDispW, vDispH);
+      // show current frame
+      try { ctx.drawImage(vidEl, 0, 0, vDispW, vDispH); } catch (e) {}
+      if (box) {
+        ctx.strokeStyle = "#007AFF"; ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.strokeRect(box.x, box.y, box.w, box.h);
+        ctx.setLineDash([]);
+        ctx.fillStyle = "rgba(0,122,255,0.08)";
+        ctx.fillRect(box.x, box.y, box.w, box.h);
+      }
+    }
+
+    function rpos(e) {
+      const rect = vidRegion.getBoundingClientRect();
+      const cx = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+      const cy = (e.touches ? e.touches[0].clientY : e.clientY) - rect.top;
+      return { x: cx * (vDispW / rect.width), y: cy * (vDispH / rect.height) };
+    }
+    vidRegion.addEventListener("mousedown", (e) => { e.preventDefault(); drawingBox = true; boxStart = rpos(e); box = { x: boxStart.x, y: boxStart.y, w: 0, h: 0 }; });
+    vidRegion.addEventListener("mousemove", (e) => { if (!drawingBox) return; const p = rpos(e); box = { x: Math.min(boxStart.x, p.x), y: Math.min(boxStart.y, p.y), w: Math.abs(p.x - boxStart.x), h: Math.abs(p.y - boxStart.y) }; drawRegion(); });
+    window.addEventListener("mouseup", () => { if (drawingBox) { drawingBox = false; if (box && (box.w < 4 || box.h < 4)) box = null; drawRegion(); } });
+    vidRegion.addEventListener("touchstart", (e) => { e.preventDefault(); drawingBox = true; boxStart = rpos(e); box = { x: boxStart.x, y: boxStart.y, w: 0, h: 0 }; }, { passive: false });
+    vidRegion.addEventListener("touchmove", (e) => { if (!drawingBox) return; e.preventDefault(); const p = rpos(e); box = { x: Math.min(boxStart.x, p.x), y: Math.min(boxStart.y, p.y), w: Math.abs(p.x - boxStart.x), h: Math.abs(p.y - boxStart.y) }; drawRegion(); }, { passive: false });
+    vidRegion.addEventListener("touchend", () => { if (drawingBox) { drawingBox = false; if (box && (box.w < 4 || box.h < 4)) box = null; drawRegion(); } });
+
+    vidMethodRow.querySelectorAll(".seg[data-method]").forEach((s) => {
+      s.addEventListener("click", () => {
+        vidMethodRow.querySelectorAll(".seg[data-method]").forEach((x) => x.classList.remove("active"));
+        s.classList.add("active"); vidMethod = s.dataset.method;
+      });
+    });
+
+    $("vidReset").addEventListener("click", () => {
+      if (vidURL) URL.revokeObjectURL(vidURL);
+      vidURL = null; vidEl.removeAttribute("src"); vidEl.style.display = "none";
+      vidStage.querySelector(".placeholder").style.display = "flex";
+      vidRegion.style.display = "none"; vidMethodRow.style.display = "none"; vidTools.style.display = "none";
+      $("vidProcess").style.display = "none"; $("vidReset").style.display = "none";
+      vidDownload.classList.remove("on"); vidErr(""); box = null;
+    });
+
+    async function processVideo() {
+      vidErr("");
+      if (!vidURL) return;
+      if (!box || box.w < 4 || box.h < 4) { vidErr("Drag a box over the watermark first."); return; }
+
+      vidProcessing.classList.add("on");
+      vidProcText.textContent = "Processing… (plays in real time)";
+
+      // output canvas + capture stream
+      const out = document.createElement("canvas");
+      out.width = vW; out.height = vH;
+      const octx = out.getContext("2d");
+      const fps = vidEl.videoHeight ? 30 : 30;
+      const stream = out.captureStream(fps);
+      const chunks = [];
+      let recorder;
+      try {
+        recorder = new MediaRecorder(stream, { mimeType: pickMime() });
+      } catch (e) { recorder = new MediaRecorder(stream); }
+      recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      const done = new Promise((res) => { recorder.onstop = res; });
+
+      // map displayed box -> natural
+      const sx = vW / vDispW, sy = vH / vDispH;
+      const rx = Math.round(box.x * sx), ry = Math.round(box.y * sy);
+      const rw = Math.round(box.w * sx), rh = Math.round(box.h * sy);
+      const strength = +vidStrength.value;
+      const color = vidColor.value;
+
+      function applyEffect() {
+        // draw full frame
+        octx.drawImage(vidEl, 0, 0, vW, vH);
+        octx.save();
+        octx.beginPath(); octx.rect(rx, ry, rw, rh); octx.clip();
+        if (vidMethod === "blur") {
+          octx.filter = `blur(${strength}px)`;
+          octx.drawImage(vidEl, 0, 0, vW, vH);
+          octx.filter = "none";
+        } else if (vidMethod === "pixelate") {
+          const pw = Math.max(4, Math.round(rw / (strength * 4)));
+          const ph = Math.max(4, Math.round(rh / (strength * 4)));
+          const tmp = document.createElement("canvas"); tmp.width = pw; tmp.height = ph;
+          tmp.getContext("2d").drawImage(vidEl, rx, ry, rw, rh, 0, 0, pw, ph);
+          octx.imageSmoothingEnabled = false;
+          octx.drawImage(tmp, 0, 0, pw, ph, rx, ry, rw, rh);
+          octx.imageSmoothingEnabled = true;
+        } else { // cover
+          octx.fillStyle = color;
+          octx.fillRect(rx, ry, rw, rh);
+        }
+        octx.restore();
+      }
+
+      vidEl.currentTime = 0;
+      await vidEl.play().catch(() => {});
+      recorder.start();
+
+      await new Promise((resolve) => {
+        function step() {
+          if (vidEl.ended || vidEl.currentTime >= (vidEl.duration || 1) - 0.05) { resolve(); return; }
+          applyEffect();
+          vidProcText.textContent = `Processing… ${Math.min(100, Math.round((vidEl.currentTime / (vidEl.duration || 1)) * 100))}%`;
+          requestAnimationFrame(step);
+        }
+        step();
+      });
+
+      vidEl.pause();
+      recorder.stop();
+      await done;
+
+      const blob = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
+      const url = URL.createObjectURL(blob);
+      vidDownload.href = url; vidDownload.classList.add("on");
+      vidProcessing.classList.remove("on");
+      // preview
+      vidEl.pause(); vidEl.src = url; vidEl.load(); vidEl.style.display = "block";
+    }
+
+    function pickMime() {
+      const cands = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+      for (const c of cands) { try { if (MediaRecorder.isTypeSupported(c)) return c; } catch (e) {} }
+      return "";
+    }
+
+    $("vidProcess").addEventListener("click", processVideo);
   </script>
 </body>
 </html>
