@@ -1,759 +1,1039 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="scroll-smooth">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ZORVIAH — Watermark Remover</title>
-  <meta name="description" content="Remove watermarks from images and videos for free, in your browser. Private, no signup, no uploads. Powered by ZORVIAH." />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9C%82%EF%B8%8F%3C/text%3E%3C/svg%3E" />
+  <title>ZORVIAH — The Art of Quiet Permanence</title>
 
-  <!-- Import map: lets onnxruntime-web (the in-browser AI engine) resolve its wasm -->
-  <script type="importmap">
-  {
-    "imports": {
-      "onnxruntime-web": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/dist/ort.wasm.bundle.min.mjs"
-    }
-  }
+  <!-- Google Fonts: High-Fashion Serif & Geometric Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Tailwind Configuration -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#0A0A0A',
+            charcoal: '#121212',
+            surface: '#171717',
+            alabaster: '#F5F3EF',
+            champagne: '#C5A059',
+            goldlight: '#DFC183',
+            muted: '#8E8B84',
+          },
+          fontFamily: {
+            serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+          },
+          letterSpacing: {
+            widest: '0.25em',
+            ultra: '0.35em',
+          }
+        }
+      }
+    };
   </script>
 
+  <!-- Custom Styles for Luxury Micro-interactions & Scrollbars -->
   <style>
-    :root {
-      --blue: #007AFF;
-      --blue-press: #0066d6;
-      --bg: #f2f2f7;
-      --card: #ffffff;
-      --card-soft: #e8e8ed;
-      --ink: #1c1c1e;
-      --muted: #8e8e93;
-      --red: #ff3b30;
-      --green: #34c759;
-      --radius: 16px;
-    }
-    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body { min-height: 100%; }
     body {
-      background: var(--bg);
-      color: var(--ink);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      display: flex;
-      justify-content: center;
-      padding: 1.5rem 1rem 3rem;
-      -webkit-font-smoothing: antialiased;
+      background-color: #0A0A0A;
+      color: #F5F3EF;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      overflow-x: hidden;
     }
-    .app { width: 100%; max-width: 460px; }
 
-    .brand {
-      text-align: center; font-size: 0.72rem; letter-spacing: 0.32em;
-      text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: 0.35rem;
+    /* Subtle Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
     }
-    .title { text-align: center; font-size: 1.7rem; font-weight: 700; letter-spacing: -0.01em; }
-    .subtitle { text-align: center; font-size: 0.82rem; color: var(--muted); margin-bottom: 1rem; }
-
-    /* Tabs */
-    .tabs { display: flex; background: var(--card-soft); border-radius: 12px; padding: 4px; margin-bottom: 1.1rem; }
-    .tab {
-      flex: 1; border: none; background: transparent; color: var(--ink);
-      padding: 0.6rem 1rem; border-radius: 9px; font-size: 0.95rem; font-weight: 600;
-      cursor: pointer; font-family: inherit; transition: background .15s, color .15s;
+    ::-webkit-scrollbar-track {
+      background: #0A0A0A;
     }
-    .tab.active { background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
-
-    .panel { display: block; }
-    .panel[hidden] { display: none; }
-
-    /* Stage (drop / preview area) */
-    .stage {
-      position: relative; background: var(--card-soft); border-radius: var(--radius);
-      min-height: 300px; display: flex; align-items: center; justify-content: center;
-      overflow: hidden; cursor: pointer; transition: background .15s; padding: 0.5rem;
+    ::-webkit-scrollbar-thumb {
+      background: #2A2A2A;
+      border-radius: 9999px;
     }
-    .stage:active { background: #dedee3; }
-    .stage canvas, .stage video, .stage img { max-width: 100%; max-height: 460px; display: block; border-radius: 10px; }
-    .placeholder { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; color: var(--muted); text-align: center; padding: 1rem; }
-    .placeholder .ico { font-size: 46px; line-height: 1; }
-    .placeholder .txt { font-size: 0.92rem; }
-
-    .processing {
-      position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
-      flex-direction: column; gap: 0.7rem; background: rgba(255,255,255,0.6);
-      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-      border-radius: var(--radius); font-size: 0.92rem; font-weight: 500; text-align: center; padding: 1rem;
+    ::-webkit-scrollbar-thumb:hover {
+      background: #C5A059;
     }
-    .processing.on { display: flex; }
-    .spinner { width: 26px; height: 26px; border: 3px solid rgba(0,0,0,0.15); border-top-color: var(--blue); border-radius: 50%; animation: spin 0.8s linear infinite; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    .progressbar { width: 70%; height: 6px; background: rgba(0,0,0,0.12); border-radius: 999px; overflow: hidden; }
-    .progressbar > div { height: 100%; width: 0%; background: var(--blue); transition: width .15s; }
-    @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }
 
-    .error { color: var(--red); font-size: 0.8rem; text-align: center; margin-top: 0.6rem; min-height: 1em; }
-    .hint { color: var(--muted); font-size: 0.74rem; text-align: center; margin-top: 0.7rem; line-height: 1.45; }
-
-    /* Toolbar row */
-    .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.9rem; justify-content: center; }
-    .tool {
-      border: 1px solid var(--card-soft); background: var(--card); color: var(--ink);
-      padding: 0.45rem 0.8rem; border-radius: 999px; font-size: 0.82rem; cursor: pointer; font-family: inherit;
+    /* Glassmorphism Navigation */
+    .glass-nav {
+      background: rgba(10, 10, 10, 0.72);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid rgba(245, 243, 239, 0.08);
     }
-    .tool.active { background: var(--blue); color: #fff; border-color: var(--blue); }
-    .tool input[type=range] { vertical-align: middle; }
-    .slider-wrap { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: var(--muted); }
 
-    /* Buttons */
-    .actions { display: flex; gap: 0.75rem; margin-top: 1rem; }
-    .btn {
-      flex: 1; border: none; border-radius: 12px; padding: 0.85rem 1rem; font-size: 1rem; font-weight: 600;
-      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 0.4rem;
-      font-family: inherit; transition: background .15s, opacity .15s;
+    /* Editorial Reveal Animation */
+    .reveal {
+      opacity: 0;
+      transform: translateY(28px);
+      transition: opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
     }
-    .btn:active { opacity: 0.85; }
-    .btn-blue { background: var(--blue); color: #fff; }
-    .btn-blue:hover { background: var(--blue-press); }
-    .btn-gray { background: var(--card-soft); color: var(--ink); }
-    .btn-download { display: none; margin-top: 0.75rem; width: 100%; text-decoration: none; }
-    .btn-download.on { display: flex; }
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
 
-    .foot { text-align: center; color: var(--muted); font-size: 0.72rem; margin-top: 1.6rem; line-height: 1.5; }
-    .foot a { color: var(--blue); text-decoration: none; }
+    /* Luxury Button Shine */
+    .btn-luxury {
+      position: relative;
+      overflow: hidden;
+      transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .btn-luxury::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
+      transition: left 0.65s ease;
+    }
+    .btn-luxury:hover::after {
+      left: 100%;
+    }
 
-    .seg-row { display: flex; gap: 0.4rem; margin-top: 0.9rem; justify-content: center; flex-wrap: wrap; }
-    .seg { border: 1px solid var(--card-soft); background: var(--card); color: var(--ink); padding: 0.4rem 0.85rem; border-radius: 999px; font-size: 0.85rem; cursor: pointer; font-family: inherit; }
-    .seg.active { background: var(--blue); color: #fff; border-color: var(--blue); }
-    .seg input[type=color] { width: 18px; height: 18px; border: none; background: none; vertical-align: middle; padding: 0; cursor: pointer; }
+    /* Image Zoom on Hover */
+    .product-card:hover .product-img {
+      transform: scale(1.06);
+    }
+    .product-img {
+      transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Custom Form Inputs */
+    .luxury-input {
+      background: transparent;
+      border-bottom: 1px solid rgba(245, 243, 239, 0.2);
+      transition: border-color 0.3s ease;
+    }
+    .luxury-input:focus {
+      outline: none;
+      border-bottom-color: #C5A059;
+    }
   </style>
 </head>
-<body>
-  <div class="app">
-    <div class="brand">ZORVIAH</div>
-    <div class="title">Watermark Remover</div>
-    <div class="subtitle">Free · private · runs in your browser</div>
+<body class="antialiased selection:bg-champagne selection:text-obsidian">
 
-    <div class="tabs">
-      <button class="tab active" data-tab="image">Image</button>
-      <button class="tab" data-tab="video">Video</button>
+  <!-- ==================== STICKY GLASSMORPHIC HEADER ==================== -->
+  <header id="navbar" class="fixed top-0 left-0 right-0 z-40 glass-nav transition-all duration-500">
+    <div class="max-w-7xl mx-auto px-4 sm:px-8 h-20 flex items-center justify-between">
+      
+      <!-- Left Nav Links (Desktop) -->
+      <nav class="hidden md:flex items-center space-x-8 text-xs uppercase tracking-widest text-alabaster/80">
+        <a href="#collections" class="hover:text-champagne transition-colors py-2">Collections</a>
+        <a href="#heritage" class="hover:text-champagne transition-colors py-2">Heritage</a>
+        <a href="#craftsmanship" class="hover:text-champagne transition-colors py-2">Savoir-Faire</a>
+        <a href="#atelier" class="hover:text-champagne transition-colors py-2">Atelier</a>
+      </nav>
+
+      <!-- Mobile Menu Trigger -->
+      <button id="mobile-menu-btn" aria-label="Open Navigation" class="md:hidden p-2.5 text-alabaster hover:text-champagne transition-colors rounded-lg">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.3" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 7.5h16.5M3.75 16.5h16.5" />
+        </svg>
+      </button>
+
+      <!-- Center Brand Wordmark -->
+      <a href="#" class="font-serif text-2xl sm:text-3xl tracking-ultra font-light text-alabaster hover:text-champagne transition-colors">
+        ZORVIAH
+      </a>
+
+      <!-- Right Action Controls -->
+      <div class="flex items-center space-x-3 sm:space-x-5">
+        <!-- Search Trigger -->
+        <button id="search-open-btn" aria-label="Search Maison" class="p-2.5 text-alabaster/80 hover:text-champagne transition-colors rounded-full">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35m0 0A7.5 7.5 0 1 0 6.05 6.05a7.5 7.5 0 0 0 10.6 10.6Z" />
+          </svg>
+        </button>
+
+        <!-- Private Bag Drawer Trigger -->
+        <button id="bag-open-btn" aria-label="Open Shopping Bag" class="relative p-2.5 flex items-center space-x-2 text-alabaster/90 hover:text-champagne transition-colors rounded-full">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007Z" />
+          </svg>
+          <span id="bag-count" class="text-xs font-medium tracking-wider bg-champagne text-obsidian w-5 h-5 rounded-full flex items-center justify-center">
+            0
+          </span>
+        </button>
+      </div>
     </div>
 
-    <!-- ===================== IMAGE PANEL ===================== -->
-    <section id="panel-image" class="panel">
-      <div id="imgStage" class="stage" role="button" tabindex="0" aria-label="Select an image">
-        <div class="placeholder">
-          <div class="ico">🖼️</div>
-          <div class="txt">Tap to choose an image,<br/>then brush over the watermark</div>
+    <!-- Mobile Navigation Drawer -->
+    <div id="mobile-menu" class="hidden md:hidden bg-charcoal border-t border-alabaster/10 px-6 py-6 space-y-4">
+      <a href="#collections" class="block text-xs uppercase tracking-widest text-alabaster/80 hover:text-champagne py-2 mobile-link">Collections</a>
+      <a href="#heritage" class="block text-xs uppercase tracking-widest text-alabaster/80 hover:text-champagne py-2 mobile-link">Heritage</a>
+      <a href="#craftsmanship" class="block text-xs uppercase tracking-widest text-alabaster/80 hover:text-champagne py-2 mobile-link">Savoir-Faire</a>
+      <a href="#atelier" class="block text-xs uppercase tracking-widest text-alabaster/80 hover:text-champagne py-2 mobile-link">Private Atelier</a>
+    </div>
+  </header>
+
+  <!-- ==================== HERO SECTION ==================== -->
+  <section class="relative min-h-screen flex items-center justify-center pt-20 overflow-hidden">
+    <!-- Dramatic Dark Luxury Background Image + Overlay -->
+    <div class="absolute inset-0 z-0">
+      <img
+        src="https://images.unsplash.com/photo-1614164185128-e4ec99c436d7?auto=format&fit=crop&w=2000&q=85"
+        onerror="this.onerror=null;this.src='https://placehold.co/1920x1080/0A0A0A/C5A059?text=ZORVIAH+MAISON';"
+        alt="ZORVIAH Haute Horlogerie & Luxury Editorial"
+        class="w-full h-full object-cover object-center scale-105 opacity-45"
+      />
+      <!-- Radial & Linear Obsidian Vignette -->
+      <div class="absolute inset-0 bg-gradient-to-b from-obsidian/80 via-obsidian/45 to-obsidian"></div>
+      <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,#0A0A0A_92%)]"></div>
+    </div>
+
+    <!-- Decorative Geometric Crest SVG -->
+    <div class="relative z-10 max-w-5xl mx-auto px-4 sm:px-8 text-center">
+      <div class="inline-flex items-center justify-center mb-6 reveal">
+        <span class="h-[1px] w-10 bg-champagne/60 mr-4"></span>
+        <span class="text-[11px] uppercase tracking-ultra text-champagne font-medium">Maison Fondée à Genève</span>
+        <span class="h-[1px] w-10 bg-champagne/60 ml-4"></span>
+      </div>
+
+      <h1 class="font-serif text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-light tracking-tight leading-[1.08] text-alabaster mb-7 reveal">
+        THE ART OF <br />
+        <span class="italic font-normal text-champagne">QUIET PERMANENCE</span>
+      </h1>
+
+      <p class="max-w-xl mx-auto text-sm sm:text-base text-alabaster/75 font-light leading-relaxed mb-10 reveal">
+        Sculpted in rare platinum, full-grain Florentine saddle hide, and aged Grasse absolutes. ZORVIAH creates numbered objects of enduring authority for the discerning collector.
+      </p>
+
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6 reveal">
+        <a href="#collections" class="btn-luxury w-full sm:w-auto px-9 py-4 bg-champagne text-obsidian text-xs font-semibold uppercase tracking-widest rounded-full hover:bg-goldlight">
+          Explore the Collection
+        </a>
+        <a href="#atelier" class="w-full sm:w-auto px-9 py-4 border border-alabaster/25 text-alabaster text-xs uppercase tracking-widest rounded-full hover:border-champagne hover:text-champagne transition-colors">
+          Book Private Viewing
+        </a>
+      </div>
+    </div>
+
+    <!-- Bottom Scroll Indicator -->
+    <div class="absolute bottom-8 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center space-y-2 opacity-60">
+      <span class="text-[10px] uppercase tracking-widest text-muted">Scroll</span>
+      <div class="w-[1px] h-10 bg-gradient-to-b from-champagne to-transparent"></div>
+    </div>
+  </section>
+
+  <!-- ==================== BRAND PHILOSOPHY / HERITAGE ==================== -->
+  <section id="heritage" class="py-24 sm:py-36 px-4 sm:px-8 border-t border-alabaster/10">
+    <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+      
+      <!-- Asymmetric Editorial Imagery -->
+      <div class="lg:col-span-6 relative reveal">
+        <div class="relative rounded-2xl overflow-hidden border border-alabaster/10 aspect-[4/5] bg-surface">
+          <img
+            src="https://images.unsplash.com/photo-1547996160-81dfa63595aa?auto=format&fit=crop&w=1200&q=85"
+            onerror="this.onerror=null;this.src='https://placehold.co/800x1000/171717/C5A059?text=ZORVIAH+HERITAGE';"
+            alt="Master Artisan Craftsmanship"
+            class="w-full h-full object-cover"
+          />
+          <div class="absolute inset-0 bg-gradient-to-t from-obsidian/70 via-transparent to-transparent"></div>
+          <div class="absolute bottom-6 left-6 right-6 flex items-center justify-between text-xs text-alabaster/80 border-t border-alabaster/15 pt-4">
+            <span class="uppercase tracking-widest">Archive N° 014</span>
+            <span class="font-serif italic text-base text-champagne">Geneva &bull; Milan &bull; Paris</span>
+          </div>
         </div>
-        <canvas id="imgCanvas" style="display:none"></canvas>
       </div>
 
-      <div class="toolbar" id="imgTools" style="display:none">
-        <span class="slider-wrap">Brush
-          <input id="brushSize" type="range" min="4" max="80" value="24" />
-        </span>
-        <button class="tool" id="autoWm">Auto (bottom-right)</button>
-        <button class="tool" id="undoBtn">Undo</button>
-        <button class="tool" id="clearBtn">Clear</button>
-      </div>
-
-      <div class="seg-row" id="imgModeRow" style="display:none">
-        <button class="seg active" data-mode="ai">AI (best)</button>
-        <button class="seg" data-mode="fast">Fast (no download)</button>
-      </div>
-
-      <div id="imgProcessing" class="processing">
-        <div class="spinner" id="imgSpinner"></div>
-        <div id="imgProcText">Working…</div>
-        <div class="progressbar" id="imgProgWrap" style="display:none"><div id="imgProg"></div></div>
-      </div>
-
-      <div id="imgError" class="error"></div>
-
-      <a id="imgDownload" class="btn btn-blue btn-download" download="zorviah-clean.png">⬇ Download clean image</a>
-
-      <div class="actions">
-        <button id="imgSelect" class="btn btn-blue">📷 Choose Image</button>
-        <button id="imgRemove" class="btn btn-blue" style="display:none">✨ Remove Watermark</button>
-        <button id="imgReset" class="btn btn-gray" style="display:none">↺ Reset</button>
-      </div>
-
-      <input id="imgFile" type="file" accept="image/*" hidden />
-      <div class="hint">Tip: Gemini's visible logo usually sits bottom-right. Brush over it — the AI fills the spot.
-        Note: Gemini also bakes in an invisible SynthID tag that normal editing can't erase.</div>
-    </section>
-
-    <!-- ===================== VIDEO PANEL ===================== -->
-    <section id="panel-video" class="panel" hidden>
-      <div id="vidStage" class="stage" role="button" tabindex="0" aria-label="Select a video">
-        <div class="placeholder">
-          <div class="ico">🎬</div>
-          <div class="txt">Tap to choose a video,<br/>then drag a box over the watermark</div>
+      <!-- Philosophy Narrative -->
+      <div class="lg:col-span-6 space-y-8 reveal">
+        <div class="space-y-3">
+          <p class="text-xs uppercase tracking-widest text-champagne">01 / The Philosophy</p>
+          <h2 class="font-serif text-3xl sm:text-5xl font-light leading-tight text-alabaster">
+            Beyond Seasonal Noise Lies <span class="italic text-champagne">Architectural Purity.</span>
+          </h2>
         </div>
-        <video id="vidCanvas" style="display:none" playsinline muted></video>
+
+        <p class="text-alabaster/70 text-sm sm:text-base font-light leading-relaxed">
+          Founded on the conviction that true luxury whispers rather than announces, ZORVIAH rejects mass production in favor of small-batch mastery. Each creation bears an individual serial engraving, traceable to the master artisan who spent hundreds of hours bringing raw noble materials to equilibrium.
+        </p>
+
+        <p class="text-alabaster/70 text-sm sm:text-base font-light leading-relaxed">
+          From hand-beveled tourbillon bridges to vegetable-tanned box calfskin cured over fourteen months, every line is deliberate, every weight calibrated.
+        </p>
+
+        <!-- Three Key Pillars -->
+        <div id="craftsmanship" class="grid grid-cols-3 gap-6 pt-6 border-t border-alabaster/10">
+          <div>
+            <p class="font-serif text-2xl sm:text-3xl text-champagne">420+</p>
+            <p class="text-[11px] uppercase tracking-wider text-muted mt-1">Hours Per Timepiece</p>
+          </div>
+          <div>
+            <p class="font-serif text-2xl sm:text-3xl text-champagne">100%</p>
+            <p class="text-[11px] uppercase tracking-wider text-muted mt-1">Numbered Editions</p>
+          </div>
+          <div>
+            <p class="font-serif text-2xl sm:text-3xl text-champagne">Lifetime</p>
+            <p class="text-[11px] uppercase tracking-wider text-muted mt-1">Maison Restoration</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== CURATED SIGNATURE COLLECTION ==================== -->
+  <section id="collections" class="py-24 sm:py-32 px-4 sm:px-8 bg-charcoal border-t border-alabaster/10">
+    <div class="max-w-7xl mx-auto">
+      
+      <!-- Section Header & Filter Tabs -->
+      <div class="flex flex-col md:flex-row md:items-end justify-between mb-14 gap-8 reveal">
+        <div>
+          <p class="text-xs uppercase tracking-widest text-champagne mb-3">02 / Curated Acquisitions</p>
+          <h2 class="font-serif text-3xl sm:text-5xl font-light text-alabaster">
+            The Signature <span class="italic text-champagne">Collection</span>
+          </h2>
+        </div>
+
+        <!-- Category Filter Buttons -->
+        <div id="category-filters" class="flex flex-wrap gap-2 sm:gap-3">
+          <button data-category="All" class="filter-btn active px-5 py-2.5 text-xs uppercase tracking-widest rounded-full border border-champagne bg-champagne text-obsidian font-medium transition-all">
+            All
+          </button>
+          <button data-category="Horology" class="filter-btn px-5 py-2.5 text-xs uppercase tracking-widest rounded-full border border-alabaster/15 text-alabaster/75 hover:border-champagne hover:text-champagne transition-all">
+            Horology
+          </button>
+          <button data-category="Leather Goods" class="filter-btn px-5 py-2.5 text-xs uppercase tracking-widest rounded-full border border-alabaster/15 text-alabaster/75 hover:border-champagne hover:text-champagne transition-all">
+            Leather Goods
+          </button>
+          <button data-category="Fragrances" class="filter-btn px-5 py-2.5 text-xs uppercase tracking-widest rounded-full border border-alabaster/15 text-alabaster/75 hover:border-champagne hover:text-champagne transition-all">
+            Fragrances
+          </button>
+          <button data-category="Ready-to-Wear" class="filter-btn px-5 py-2.5 text-xs uppercase tracking-widest rounded-full border border-alabaster/15 text-alabaster/75 hover:border-champagne hover:text-champagne transition-all">
+            Ready-to-Wear
+          </button>
+        </div>
       </div>
 
-      <canvas id="vidRegion" style="display:none; max-width:100%; margin-top:0.6rem; border-radius:10px; cursor:crosshair; touch-action:none;"></canvas>
-
-      <div class="seg-row" id="vidMethodRow" style="display:none">
-        <button class="seg active" data-method="blur">Blur</button>
-        <button class="seg" data-method="pixelate">Pixelate</button>
-        <button class="seg" data-method="cover">Cover</button>
-        <label class="seg">Color <input id="vidColor" type="color" value="#000000" /></label>
+      <!-- Product Grid -->
+      <div id="product-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 sm:gap-10">
+        <!-- Populated dynamically via JavaScript -->
       </div>
-      <div class="toolbar" id="vidTools" style="display:none">
-        <span class="slider-wrap">Strength
-          <input id="vidStrength" type="range" min="1" max="30" value="10" />
-        </span>
+    </div>
+  </section>
+
+  <!-- ==================== BESPOKE / PRIVATE ATELIER SECTION ==================== -->
+  <section id="atelier" class="py-24 sm:py-36 px-4 sm:px-8 border-t border-alabaster/10 relative overflow-hidden">
+    <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+      
+      <!-- Left Editorial Copy -->
+      <div class="lg:col-span-5 space-y-6 reveal">
+        <p class="text-xs uppercase tracking-widest text-champagne">03 / Bespoke &amp; Concierge</p>
+        <h2 class="font-serif text-3xl sm:text-5xl font-light leading-tight text-alabaster">
+          Enter the <span class="italic text-champagne">Private Salon</span>
+        </h2>
+        <p class="text-alabaster/70 text-sm sm:text-base font-light leading-relaxed">
+          Whether commissioning a bespoke monogrammed trunk, requesting a private dial complication, or scheduling an after-hours viewing in Paris, Milan, Tokyo, or New York, our Client Directors are at your disposal.
+        </p>
+
+        <div class="pt-4 space-y-4 text-xs tracking-wider text-alabaster/80">
+          <div class="flex items-center space-x-3">
+            <span class="w-2 h-2 rounded-full bg-champagne"></span>
+            <span>Complimentary Worldwide Armored Courier Delivery</span>
+          </div>
+          <div class="flex items-center space-x-3">
+            <span class="w-2 h-2 rounded-full bg-champagne"></span>
+            <span>Custom Initials &amp; Family Crest Engraving</span>
+          </div>
+          <div class="flex items-center space-x-3">
+            <span class="w-2 h-2 rounded-full bg-champagne"></span>
+            <span>Private Virtual or In-Salon Consultation</span>
+          </div>
+        </div>
       </div>
 
-      <div id="vidProcessing" class="processing">
-        <div class="spinner"></div>
-        <div id="vidProcText">Processing…</div>
+      <!-- Right Concierge Appointment Form -->
+      <div class="lg:col-span-7 reveal">
+        <div class="bg-surface/90 border border-alabaster/10 rounded-2xl p-6 sm:p-10 md:p-12 shadow-2xl">
+          <form id="atelier-form" class="space-y-6">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <div>
+                <label for="client-name" class="block text-[11px] uppercase tracking-widest text-muted mb-2">Full Name</label>
+                <input type="text" id="client-name" required placeholder="Lord Julian Vance" class="luxury-input w-full py-3 text-sm text-alabaster placeholder-alabaster/30" />
+              </div>
+              <div>
+                <label for="client-email" class="block text-[11px] uppercase tracking-widest text-muted mb-2">Private Email</label>
+                <input type="email" id="client-email" required placeholder="j.vance@domain.com" class="luxury-input w-full py-3 text-sm text-alabaster placeholder-alabaster/30" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <div>
+                <label for="salon-location" class="block text-[11px] uppercase tracking-widest text-muted mb-2">Preferred Salon</label>
+                <select id="salon-location" class="luxury-input w-full py-3 text-sm text-alabaster bg-surface">
+                  <option value="Paris — Place Vendôme">Paris — Place Vendôme</option>
+                  <option value="Milan — Via Montenapoleone">Milan — Via Montenapoleone</option>
+                  <option value="Tokyo — Ginza Six">Tokyo — Ginza Six</option>
+                  <option value="New York — Madison Avenue">New York — Madison Avenue</option>
+                  <option value="Private Virtual Suite">Private Virtual Suite</option>
+                </select>
+              </div>
+              <div>
+                <label for="appointment-date" class="block text-[11px] uppercase tracking-widest text-muted mb-2">Preferred Date</label>
+                <input type="date" id="appointment-date" required class="luxury-input w-full py-3 text-sm text-alabaster" />
+              </div>
+            </div>
+
+            <div>
+              <label for="bespoke-notes" class="block text-[11px] uppercase tracking-widest text-muted mb-2">Interest or Bespoke Request</label>
+              <textarea id="bespoke-notes" rows="3" placeholder="Specify pieces of interest, custom engraving, or private hospitality preferences..." class="luxury-input w-full py-3 text-sm text-alabaster placeholder-alabaster/30 resize-none"></textarea>
+            </div>
+
+            <button type="submit" class="btn-luxury w-full py-4 bg-champagne text-obsidian text-xs font-semibold uppercase tracking-widest rounded-full hover:bg-goldlight">
+              Request Private Invitation
+            </button>
+          </form>
+
+          <!-- Instant Confirmation State (Hidden Initially) -->
+          <div id="atelier-confirmation" class="hidden text-center py-8 space-y-4">
+            <div class="w-14 h-14 rounded-full border border-champagne/50 bg-champagne/10 text-champagne flex items-center justify-center mx-auto">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+              </svg>
+            </div>
+            <h3 class="font-serif text-3xl text-alabaster">Invitation Registered</h3>
+            <p id="confirmation-details" class="text-sm text-alabaster/75 max-w-md mx-auto leading-relaxed"></p>
+            <button id="reset-atelier-btn" class="mt-4 px-6 py-2.5 border border-alabaster/20 rounded-full text-xs uppercase tracking-widest text-champagne hover:border-champagne transition-colors">
+              Schedule Another Inquiry
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== MINIMALIST LUXURY FOOTER ==================== -->
+  <footer class="bg-charcoal border-t border-alabaster/10 pt-20 pb-12 px-4 sm:px-8">
+    <div class="max-w-7xl mx-auto">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-12 pb-16 border-b border-alabaster/10">
+        
+        <!-- Brand & Newsletter -->
+        <div class="lg:col-span-5 space-y-5">
+          <a href="#" class="font-serif text-3xl tracking-ultra text-alabaster block">ZORVIAH</a>
+          <p class="text-xs text-muted leading-relaxed max-w-sm">
+            Receive private dispatches regarding limited numbered releases, salon exhibitions, and archival auctions.
+          </p>
+
+          <form id="newsletter-form" class="flex items-center max-w-sm pt-2">
+            <input type="email" id="newsletter-email" required placeholder="Enter your email address" class="luxury-input flex-1 py-2.5 text-xs text-alabaster placeholder-muted" />
+            <button type="submit" class="ml-3 px-5 py-2.5 border border-champagne text-champagne text-[11px] uppercase tracking-widest rounded-full hover:bg-champagne hover:text-obsidian transition-colors">
+              Subscribe
+            </button>
+          </form>
+          <p id="newsletter-feedback" class="text-xs text-champagne hidden"></p>
+        </div>
+
+        <!-- Flagship Salons -->
+        <div class="lg:col-span-4 space-y-4">
+          <h4 class="text-xs uppercase tracking-widest text-champagne">Flagship Salons</h4>
+          <ul class="grid grid-cols-2 gap-3 text-xs text-alabaster/70 font-light">
+            <li>
+              <strong class="block text-alabaster font-medium">Paris</strong>
+              18 Place Vendôme
+            </li>
+            <li>
+              <strong class="block text-alabaster font-medium">Milan</strong>
+              Via Montenapoleone 12
+            </li>
+            <li>
+              <strong class="block text-alabaster font-medium">Tokyo</strong>
+              Ginza Six, Chuo-ku
+            </li>
+            <li>
+              <strong class="block text-alabaster font-medium">New York</strong>
+              745 Madison Avenue
+            </li>
+          </ul>
+        </div>
+
+        <!-- Client Services -->
+        <div class="lg:col-span-3 space-y-4">
+          <h4 class="text-xs uppercase tracking-widest text-champagne">Client Services</h4>
+          <ul class="space-y-2.5 text-xs text-alabaster/70 font-light">
+            <li><a href="#atelier" class="hover:text-champagne transition-colors">Bespoke Commissions</a></li>
+            <li><a href="#collections" class="hover:text-champagne transition-colors">Certificate of Provenance</a></li>
+            <li><a href="#heritage" class="hover:text-champagne transition-colors">Care &amp; Restoration</a></li>
+            <li><a href="#atelier" class="hover:text-champagne transition-colors">Private Aviation Delivery</a></li>
+          </ul>
+        </div>
       </div>
 
-      <div id="vidError" class="error"></div>
+      <div class="pt-8 flex flex-col sm:flex-row items-center justify-between text-[11px] text-muted tracking-wider gap-4">
+        <p>&copy; 2026 ZORVIAH MAISON DE HAUTE CRÉATION. ALL RIGHTS RESERVED.</p>
+        <div class="flex space-x-6">
+          <a href="#" class="hover:text-alabaster transition-colors">Privacy</a>
+          <a href="#" class="hover:text-alabaster transition-colors">Terms of Acquisition</a>
+          <a href="#" class="hover:text-alabaster transition-colors">Provenance Registry</a>
+        </div>
+      </div>
+    </div>
+  </footer>
 
-      <a id="vidDownload" class="btn btn-blue btn-download" download="zorviah-clean.webm">⬇ Download clean video</a>
+  <!-- ==================== QUICK VIEW PRODUCT MODAL ==================== -->
+  <div id="quickview-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 sm:p-6 bg-obsidian/85 backdrop-blur-md">
+    <div class="relative w-full max-w-4xl bg-charcoal border border-alabaster/15 rounded-2xl overflow-hidden shadow-2xl grid grid-cols-1 md:grid-cols-2 max-h-[90vh] overflow-y-auto">
+      
+      <!-- Close Button -->
+      <button id="quickview-close" aria-label="Close Quick View" class="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-obsidian/80 border border-alabaster/15 text-alabaster hover:text-champagne flex items-center justify-center transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+        </svg>
+      </button>
 
-      <div class="actions">
-        <button id="vidSelect" class="btn btn-blue">🎞️ Choose Video</button>
-        <button id="vidProcess" class="btn btn-blue" style="display:none">⚙ Process</button>
-        <button id="vidReset" class="btn btn-gray" style="display:none">↺ Reset</button>
+      <!-- Left Product Image -->
+      <div class="bg-surface aspect-square md:aspect-auto">
+        <img id="qv-image" src="" alt="" class="w-full h-full object-cover" />
       </div>
 
-      <input id="vidFile" type="file" accept="video/*" hidden />
-      <div class="hint">Drag a box over the watermark, pick an effect, then Process. The clip is re-encoded in your
-        browser. Output is <b>.webm</b> and original audio is dropped (browser limit). This is a cover-up, not a true AI erase.</div>
-    </section>
+      <!-- Right Specifications -->
+      <div class="p-6 sm:p-10 flex flex-col justify-between space-y-6">
+        <div class="space-y-4">
+          <span id="qv-category" class="text-[11px] uppercase tracking-widest text-champagne"></span>
+          <h3 id="qv-title" class="font-serif text-3xl sm:text-4xl font-light text-alabaster"></h3>
+          <p id="qv-price" class="text-lg font-medium text-champagne"></p>
+          <p id="qv-description" class="text-xs sm:text-sm text-alabaster/75 leading-relaxed font-light"></p>
 
-    <div class="foot">Free · private · runs on your device. A ZORVIAH tool.</div>
+          <div class="pt-4 border-t border-alabaster/10 space-y-2">
+            <p class="text-[11px] uppercase tracking-widest text-muted">Specifications &amp; Materials</p>
+            <ul id="qv-specs" class="text-xs text-alabaster/80 space-y-1.5 font-light"></ul>
+          </div>
+        </div>
+
+        <button id="qv-add-btn" class="btn-luxury w-full py-4 bg-champagne text-obsidian text-xs font-semibold uppercase tracking-widest rounded-full hover:bg-goldlight">
+          Acquire Piece — Add to Bag
+        </button>
+      </div>
+    </div>
   </div>
 
-  <script type="module">
-    import * as ort from "onnxruntime-web";
+  <!-- ==================== SLIDE-OUT SHOPPING BAG DRAWER ==================== -->
+  <div id="bag-overlay" class="fixed inset-0 z-50 hidden bg-obsidian/80 backdrop-blur-sm transition-opacity">
+    <aside id="bag-drawer" class="fixed top-0 right-0 bottom-0 w-full max-w-md bg-charcoal border-l border-alabaster/15 flex flex-col justify-between transform translate-x-full transition-transform duration-300">
+      
+      <!-- Bag Header -->
+      <div class="p-6 border-b border-alabaster/10 flex items-center justify-between">
+        <div>
+          <h3 class="font-serif text-2xl text-alabaster">Private Bag</h3>
+          <p class="text-[11px] uppercase tracking-widest text-muted">Complimentary Insured Courier</p>
+        </div>
+        <button id="bag-close-btn" aria-label="Close Bag" class="p-2 text-alabaster/75 hover:text-champagne rounded-full">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
 
-    /* ---------- shared helpers ---------- */
-    const $ = (id) => document.getElementById(id);
-    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      <!-- Bag Items List -->
+      <div id="bag-items" class="flex-1 overflow-y-auto p-6 space-y-6">
+        <!-- Rendered via JavaScript -->
+      </div>
 
-    /* ---------- tab switching ---------- */
-    document.querySelectorAll(".tab").forEach((t) => {
-      t.addEventListener("click", () => {
-        document.querySelectorAll(".tab").forEach((x) => x.classList.remove("active"));
-        t.classList.add("active");
-        const which = t.dataset.tab;
-        $("panel-image").hidden = which !== "image";
-        $("panel-video").hidden = which !== "video";
+      <!-- Bag Footer & Checkout -->
+      <div id="bag-footer" class="p-6 border-t border-alabaster/10 bg-surface space-y-4">
+        <div class="flex items-center justify-between text-xs uppercase tracking-widest text-muted">
+          <span>Insured White-Glove Delivery</span>
+          <span class="text-alabaster">Complimentary</span>
+        </div>
+        <div class="flex items-center justify-between text-base font-medium">
+          <span class="font-serif text-xl text-alabaster">Subtotal</span>
+          <span id="bag-subtotal" class="text-champagne font-semibold">$0</span>
+        </div>
+        <button id="checkout-btn" class="btn-luxury w-full py-4 bg-champagne text-obsidian text-xs font-semibold uppercase tracking-widest rounded-full hover:bg-goldlight disabled:opacity-40 disabled:cursor-not-allowed">
+          Proceed to Private Checkout
+        </button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ==================== SEARCH OVERLAY MODAL ==================== -->
+  <div id="search-modal" class="fixed inset-0 z-50 hidden items-start justify-center pt-28 px-4 bg-obsidian/90 backdrop-blur-md">
+    <div class="w-full max-w-2xl bg-charcoal border border-alabaster/15 rounded-2xl p-6 sm:p-8 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-alabaster/15 pb-4">
+        <input type="text" id="search-input" placeholder="Search watches, leather trunks, oud..." class="w-full bg-transparent text-lg font-serif text-alabaster placeholder-muted focus:outline-none" />
+        <button id="search-close-btn" class="ml-4 text-xs uppercase tracking-widest text-muted hover:text-champagne">Close</button>
+      </div>
+      <div id="search-results" class="mt-6 space-y-3 max-h-72 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-surface border border-champagne/50 text-alabaster px-6 py-4 rounded-xl shadow-2xl flex items-center space-x-3">
+      <span class="w-2 h-2 rounded-full bg-champagne"></span>
+      <span id="toast-message" class="text-xs tracking-wider">Added to your Private Bag</span>
+    </div>
+  </div>
+
+  <!-- ==================== APPLICATION LOGIC ==================== -->
+  <script>
+    // Curated Luxury Catalog Data
+    const PRODUCTS = [
+      {
+        id: 'zor-01',
+        name: 'Chronographe Souverain Pt.950',
+        category: 'Horology',
+        edition: 'Limited to 50 Pieces',
+        price: 48500,
+        image: 'https://images.unsplash.com/photo-1523170335258-f5ed11844a49?auto=format&fit=crop&w=900&q=85',
+        description: 'A manual-winding flyback chronograph housed in a 39mm 950 platinum case with a grand feu obsidian enamel dial and hand-chamfered bridges.',
+        specs: [
+          'Calibre ZV-09 Manual Wind (72-Hour Power Reserve)',
+          '950 Platinum Case with Sapphire Exhibition Back',
+          'Hand-stitched Matte Alligator Strap',
+          'Individual Serial Engraving & Geneva Seal'
+        ]
+      },
+      {
+        id: 'zor-02',
+        name: 'Le Malle Weekender Noir',
+        category: 'Leather Goods',
+        edition: 'Numbered Series',
+        price: 8900,
+        image: 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=900&q=85',
+        description: 'Constructed in Florence from full-grain vegetable-tanned box calfskin with brushed palladium-plated solid brass locks.',
+        specs: [
+          '100% Full-Grain Florentine Box Calfskin',
+          'Suede Alcantara Interior Lining',
+          'Custom Palladium Lock & Key Clochette',
+          'Dimensions: 50 × 28 × 24 cm'
+        ]
+      },
+      {
+        id: 'zor-03',
+        name: 'Oud Impérial Extrait 100ml',
+        category: 'Fragrances',
+        edition: 'Harvest Reserve',
+        price: 680,
+        image: 'https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=900&q=85',
+        description: 'Macerated for six months in oak casks, blending aged Cambodian oud, smoked saffron, damask rose absolute, and warm ambergris.',
+        specs: [
+          '32% Pure Parfum Extrait Concentration',
+          'Hand-cut Heavy Flint Glass Flacon',
+          'Weighted 24k Gold-Plated Magnetic Cap',
+          'Refillable at All ZORVIAH Salons'
+        ]
+      },
+      {
+        id: 'zor-04',
+        name: 'Double-Faced Vicuña Overcoat',
+        category: 'Ready-to-Wear',
+        edition: 'Atelier Selection',
+        price: 14200,
+        image: 'https://images.unsplash.com/photo-1539533113208-f6df8cc8b543?auto=format&fit=crop&w=900&q=85',
+        description: 'Unlined and hand-finished with invisible pick-stitching, sculpted from rare Andean vicuña and superfine Mongolian cashmere.',
+        specs: [
+          '70% Superfine Cashmere, 30% Andean Vicuña',
+          'Horn Buttons Carved in Northern Italy',
+          'Relaxed Architectural Drape',
+          'Includes Cedar Garment Bag'
+        ]
+      },
+      {
+        id: 'zor-05',
+        name: 'Tourbillon Astral Squelette',
+        category: 'Horology',
+        edition: 'Limited to 18 Pieces',
+        price: 92000,
+        image: 'https://images.unsplash.com/photo-1612817159949-195b6eb9e31a?auto=format&fit=crop&w=900&q=85',
+        description: 'An open-worked flying tourbillon suspended in 18k rose gold, revealing the hypnotic choreography of 284 hand-polished components.',
+        specs: [
+          'One-Minute Flying Tourbillon at 6 O’Clock',
+          '18k 5N Rose Gold Ultra-Thin Case (8.4mm)',
+          'Double-Barrel 90-Hour Autonomy',
+          'Bespoke Collector Presentation Coffer'
+        ]
+      },
+      {
+        id: 'zor-06',
+        name: 'Porte-Documents Diplomatique',
+        category: 'Leather Goods',
+        edition: 'Permanent Archive',
+        price: 5400,
+        image: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=900&q=85',
+        description: 'A razor-sharp architectural briefcase engineered for effortless organization without compromising its slim silhouette.',
+        specs: [
+          'Scratch-Resistant Taurillon Grain Leather',
+          'Dedicated Padded 16" Folio Compartment',
+          'Hand-Painted Edge Burnishing (7 Coats)',
+          'Detachable Leather Shoulder Strap'
+        ]
+      }
+    ];
+
+    // Shopping Bag State (Persisted in LocalStorage)
+    let bag = JSON.parse(localStorage.getItem('zorviah_bag')) || [];
+    let currentCategory = 'All';
+
+    // Format Currency Helper
+    const formatUSD = (num) => '$' + num.toLocaleString('en-US');
+
+    // Toast Notification Helper
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      const msg = document.getElementById('toast-message');
+      msg.textContent = message;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 3000);
+    }
+
+    // Render Products Grid
+    function renderProducts(category = 'All') {
+      const grid = document.getElementById('product-grid');
+      const filtered = category === 'All'
+        ? PRODUCTS
+        : PRODUCTS.filter((item) => item.category === category);
+
+      grid.innerHTML = filtered.map((product) => `
+        <article class="product-card group bg-surface border border-alabaster/10 rounded-2xl overflow-hidden flex flex-col justify-between transition-all duration-500 hover:border-champagne/40">
+          <div>
+            <!-- Product Image Container -->
+            <div class="relative aspect-[4/5] overflow-hidden bg-obsidian">
+              <img
+                src="${product.image}"
+                onerror="this.onerror=null;this.src='https://placehold.co/600x750/171717/C5A059?text=ZORVIAH';"
+                alt="${product.name}"
+                class="product-img w-full h-full object-cover"
+              />
+              <div class="absolute inset-0 bg-gradient-to-t from-obsidian/80 via-transparent to-transparent opacity-60"></div>
+              
+              <!-- Edition Tag -->
+              <span class="absolute top-4 left-4 px-3 py-1 bg-obsidian/80 backdrop-blur-md border border-alabaster/15 rounded-full text-[10px] uppercase tracking-widest text-champagne">
+                ${product.edition}
+              </span>
+
+              <!-- Quick View Trigger -->
+              <button
+                onclick="openQuickView('${product.id}')"
+                class="absolute bottom-4 left-4 right-4 py-3 bg-obsidian/85 backdrop-blur-md border border-alabaster/20 text-alabaster text-[11px] uppercase tracking-widest rounded-full opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300 hover:border-champagne hover:text-champagne"
+              >
+                Quick View &amp; Specs
+              </button>
+            </div>
+
+            <!-- Product Info -->
+            <div class="p-6 space-y-2">
+              <div class="flex items-center justify-between text-[11px] uppercase tracking-widest text-muted">
+                <span>${product.category}</span>
+                <span class="text-champagne font-medium">${formatUSD(product.price)}</span>
+              </div>
+              <h3 class="font-serif text-2xl text-alabaster group-hover:text-champagne transition-colors">
+                ${product.name}
+              </h3>
+            </div>
+          </div>
+
+          <!-- Card Action Footer -->
+          <div class="px-6 pb-6">
+            <button
+              onclick="addToBag('${product.id}')"
+              class="w-full py-3 border border-alabaster/15 rounded-full text-xs uppercase tracking-widest text-alabaster hover:bg-champagne hover:text-obsidian hover:border-champagne transition-all duration-300"
+            >
+              Add to Bag
+            </button>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    // Category Filter Handling
+    document.querySelectorAll('.filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-btn').forEach((b) => {
+          b.classList.remove('active', 'bg-champagne', 'text-obsidian', 'border-champagne', 'font-medium');
+          b.classList.add('border-alabaster/15', 'text-alabaster/75');
+        });
+        btn.classList.add('active', 'bg-champagne', 'text-obsidian', 'border-champagne', 'font-medium');
+        btn.classList.remove('border-alabaster/15', 'text-alabaster/75');
+        currentCategory = btn.dataset.category;
+        renderProducts(currentCategory);
       });
     });
 
-    /* ============================================================
-       IMAGE TAB
-       ============================================================ */
-    const MODEL_URL = "https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx";
-    const MAX_EDIT_W = 440, MAX_EDIT_H = 460, MAX_PROC = 2048;
+    // Quick View Modal Logic
+    const qvModal = document.getElementById('quickview-modal');
+    function openQuickView(productId) {
+      const product = PRODUCTS.find((p) => p.id === productId);
+      if (!product) return;
 
-    const imgStage = $("imgStage"), imgCanvas = $("imgCanvas"), imgFile = $("imgFile");
-    const imgTools = $("imgTools"), imgModeRow = $("imgModeRow");
-    const imgProcessing = $("imgProcessing"), imgProcText = $("imgProcText");
-    const imgProgWrap = $("imgProgWrap"), imgProg = $("imgProg");
-    const imgError = $("imgError"), imgDownload = $("imgDownload");
-    const brushSize = $("brushSize");
-    let mode = "ai";
+      document.getElementById('qv-image').src = product.image;
+      document.getElementById('qv-category').textContent = `${product.category} — ${product.edition}`;
+      document.getElementById('qv-title').textContent = product.name;
+      document.getElementById('qv-price').textContent = formatUSD(product.price);
+      document.getElementById('qv-description').textContent = product.description;
 
-    let origCanvas = null;       // working original (capped at MAX_PROC)
-    let natW = 0, natH = 0;
-    let dispW = 0, dispH = 0;    // editor canvas size
-    let maskCanvas = null;       // same size as imgCanvas, white = remove
-    let drawing = false, lastX = 0, lastY = 0;
-    let undoStack = [];
-    let session = null;
+      const specsList = document.getElementById('qv-specs');
+      specsList.innerHTML = product.specs.map((spec) => `<li class="flex items-center space-x-2"><span class="text-champagne">&bull;</span><span>${spec}</span></li>`).join('');
 
-    function imgErr(m) { imgError.textContent = m || ""; }
-
-    function openImgPicker() { imgFile.click(); }
-    imgStage.addEventListener("click", () => { if (!origCanvas) openImgPicker(); });
-    imgStage.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !origCanvas) { e.preventDefault(); openImgPicker(); } });
-    $("imgSelect").addEventListener("click", openImgPicker);
-    imgFile.addEventListener("change", (e) => { if (e.target.files[0]) loadImage(e.target.files[0]); });
-
-    function loadImage(file) {
-      if (!file.type.startsWith("image/")) { imgErr("Please choose an image file."); return; }
-      imgErr("");
-      const url = URL.createObjectURL(file);
-      const im = new Image();
-      im.onload = () => {
-        // cap working resolution
-        let w = im.naturalWidth, h = im.naturalHeight;
-        const sc = Math.min(1, MAX_PROC / Math.max(w, h));
-        w = Math.round(w * sc); h = Math.round(h * sc);
-        natW = w; natH = h;
-        origCanvas = document.createElement("canvas");
-        origCanvas.width = w; origCanvas.height = h;
-        origCanvas.getContext("2d").drawImage(im, 0, 0, w, h);
-        URL.revokeObjectURL(url);
-        setupEditor();
+      const addBtn = document.getElementById('qv-add-btn');
+      addBtn.onclick = () => {
+        addToBag(product.id);
+        closeQuickView();
       };
-      im.onerror = () => imgErr("Could not read that image.");
-      im.src = url;
+
+      qvModal.classList.remove('hidden');
+      qvModal.classList.add('flex');
     }
 
-    function setupEditor() {
-      const sc = Math.min(MAX_EDIT_W / natW, MAX_EDIT_H / natH, 1);
-      dispW = Math.round(natW * sc); dispH = Math.round(natH * sc);
-      imgCanvas.width = dispW; imgCanvas.height = dispH;
-      imgCanvas.style.display = "block";
-      imgStage.querySelector(".placeholder").style.display = "none";
-      imgTools.style.display = "flex";
-      imgModeRow.style.display = "flex";
-      $("imgRemove").style.display = "flex";
-      $("imgReset").style.display = "flex";
-      imgDownload.classList.remove("on");
-
-      maskCanvas = document.createElement("canvas");
-      maskCanvas.width = dispW; maskCanvas.height = dispH;
-      undoStack = [];
-      redrawEditor();
+    function closeQuickView() {
+      qvModal.classList.add('hidden');
+      qvModal.classList.remove('flex');
     }
 
-    function redrawEditor() {
-      const ctx = imgCanvas.getContext("2d");
-      ctx.clearRect(0, 0, dispW, dispH);
-      ctx.drawImage(origCanvas, 0, 0, dispW, dispH);
-      // overlay red wherever mask is set
-      const mctx = maskCanvas.getContext("2d");
-      const md = mctx.getImageData(0, 0, dispW, dispH).data;
-      ctx.save();
-      ctx.globalAlpha = 0.5;
-      ctx.fillStyle = "#ff3b30";
-      for (let y = 0; y < dispH; y++) {
-        for (let x = 0; x < dispW; x++) {
-          if (md[(y * dispW + x) * 4] > 128) ctx.fillRect(x, y, 1, 1);
-        }
+    document.getElementById('quickview-close').addEventListener('click', closeQuickView);
+    qvModal.addEventListener('click', (e) => {
+      if (e.target === qvModal) closeQuickView();
+    });
+
+    // Shopping Bag Functions
+    function saveBag() {
+      localStorage.setItem('zorviah_bag', JSON.stringify(bag));
+      updateBagUI();
+    }
+
+    function addToBag(productId) {
+      const existing = bag.find((item) => item.id === productId);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        bag.push({ id: productId, qty: 1 });
       }
-      ctx.restore();
+      saveBag();
+      const product = PRODUCTS.find((p) => p.id === productId);
+      showToast(`${product.name} added to your Private Bag.`);
     }
 
-    function paintAt(x, y) {
-      const r = +brushSize.value;
-      // visible red
-      const ctx = imgCanvas.getContext("2d");
-      ctx.save(); ctx.globalAlpha = 0.5; ctx.fillStyle = "#ff3b30";
-      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-      // mask white
-      const mctx = maskCanvas.getContext("2d");
-      mctx.fillStyle = "#fff";
-      mctx.beginPath(); mctx.arc(x, y, r, 0, Math.PI * 2); mctx.fill();
+    function updateQuantity(productId, delta) {
+      const index = bag.findIndex((item) => item.id === productId);
+      if (index === -1) return;
+      bag[index].qty += delta;
+      if (bag[index].qty <= 0) {
+        bag.splice(index, 1);
+      }
+      saveBag();
     }
 
-    function posFromEvent(e) {
-      const rect = imgCanvas.getBoundingClientRect();
-      const cx = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
-      const cy = (e.touches ? e.touches[0].clientY : e.clientY) - rect.top;
-      return { x: cx * (dispW / rect.width), y: cy * (dispH / rect.height) };
+    function removeFromBag(productId) {
+      bag = bag.filter((item) => item.id !== productId);
+      saveBag();
     }
 
-    function pushUndo() {
-      try { undoStack.push(maskCanvas.toDataURL()); if (undoStack.length > 12) undoStack.shift(); } catch (e) {}
+    function updateBagUI() {
+      const countEl = document.getElementById('bag-count');
+      const itemsEl = document.getElementById('bag-items');
+      const subtotalEl = document.getElementById('bag-subtotal');
+      const checkoutBtn = document.getElementById('checkout-btn');
+
+      const totalQty = bag.reduce((sum, item) => sum + item.qty, 0);
+      countEl.textContent = totalQty;
+
+      if (bag.length === 0) {
+        itemsEl.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center py-16 space-y-4">
+            <p class="font-serif text-2xl text-alabaster/70">Your Private Bag is Empty</p>
+            <p class="text-xs text-muted max-w-xs leading-relaxed">Explore our numbered timepieces, Florentine leather goods, and rare parfums.</p>
+          </div>
+        `;
+        subtotalEl.textContent = '$0';
+        checkoutBtn.disabled = true;
+        return;
+      }
+
+      checkoutBtn.disabled = false;
+      let subtotal = 0;
+
+      itemsEl.innerHTML = bag.map((entry) => {
+        const product = PRODUCTS.find((p) => p.id === entry.id);
+        if (!product) return '';
+        subtotal += product.price * entry.qty;
+
+        return `
+          <div class="flex gap-4 pb-6 border-b border-alabaster/10">
+            <img src="${product.image}" alt="${product.name}" class="w-20 h-24 object-cover rounded-xl bg-surface border border-alabaster/10" />
+            <div class="flex-1 flex flex-col justify-between">
+              <div>
+                <div class="flex justify-between items-start gap-2">
+                  <h4 class="font-serif text-lg text-alabaster leading-snug">${product.name}</h4>
+                  <button onclick="removeFromBag('${product.id}')" class="text-[10px] uppercase tracking-wider text-muted hover:text-champagne">Remove</button>
+                </div>
+                <p class="text-xs text-champagne mt-1">${formatUSD(product.price)}</p>
+              </div>
+
+              <div class="flex items-center space-x-3 mt-3">
+                <button onclick="updateQuantity('${product.id}', -1)" class="w-7 h-7 rounded-full border border-alabaster/20 text-xs hover:border-champagne flex items-center justify-center">-</button>
+                <span class="text-xs font-medium">${entry.qty}</span>
+                <button onclick="updateQuantity('${product.id}', 1)" class="w-7 h-7 rounded-full border border-alabaster/20 text-xs hover:border-champagne flex items-center justify-center">+</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      subtotalEl.textContent = formatUSD(subtotal);
     }
 
-    function startDraw(e) {
-      if (!maskCanvas) return;
+    // Drawer Controls
+    const bagOverlay = document.getElementById('bag-overlay');
+    const bagDrawer = document.getElementById('bag-drawer');
+
+    function openBag() {
+      bagOverlay.classList.remove('hidden');
+      setTimeout(() => {
+        bagDrawer.classList.remove('translate-x-full');
+      }, 10);
+    }
+
+    function closeBag() {
+      bagDrawer.classList.add('translate-x-full');
+      setTimeout(() => {
+        bagOverlay.classList.add('hidden');
+      }, 300);
+    }
+
+    document.getElementById('bag-open-btn').addEventListener('click', openBag);
+    document.getElementById('bag-close-btn').addEventListener('click', closeBag);
+    bagOverlay.addEventListener('click', (e) => {
+      if (e.target === bagOverlay) closeBag();
+    });
+
+    // Simulated Luxury Checkout
+    document.getElementById('checkout-btn').addEventListener('click', () => {
+      const itemsEl = document.getElementById('bag-items');
+      const total = document.getElementById('bag-subtotal').textContent;
+      bag = [];
+      saveBag();
+      itemsEl.innerHTML = `
+        <div class="h-full flex flex-col items-center justify-center text-center py-12 space-y-4">
+          <div class="w-14 h-14 rounded-full border border-champagne bg-champagne/10 text-champagne flex items-center justify-center">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+            </svg>
+          </div>
+          <h4 class="font-serif text-3xl text-alabaster">Acquisition Confirmed</h4>
+          <p class="text-xs text-alabaster/75 max-w-xs leading-relaxed">
+            Your order (${total}) has been assigned to a ZORVIAH Client Director. Your numbered certificates of provenance are being prepared.
+          </p>
+        </div>
+      `;
+    });
+
+    // Atelier Private Appointment Form
+    const atelierForm = document.getElementById('atelier-form');
+    const atelierConf = document.getElementById('atelier-confirmation');
+
+    atelierForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      pushUndo();
-      drawing = true;
-      const p = posFromEvent(e); lastX = p.x; lastY = p.y; paintAt(p.x, p.y);
-    }
-    function moveDraw(e) {
-      if (!drawing) return;
+      const name = document.getElementById('client-name').value;
+      const salon = document.getElementById('salon-location').value;
+      const date = document.getElementById('appointment-date').value;
+
+      document.getElementById('confirmation-details').textContent =
+        `Thank you, ${name}. Our concierge at ${salon} has reserved your private viewing for ${date}. A formal dossier has been dispatched to your email.`;
+
+      atelierForm.classList.add('hidden');
+      atelierConf.classList.remove('hidden');
+    });
+
+    document.getElementById('reset-atelier-btn').addEventListener('click', () => {
+      atelierForm.reset();
+      atelierConf.classList.add('hidden');
+      atelierForm.classList.remove('hidden');
+    });
+
+    // Search Modal Logic
+    const searchModal = document.getElementById('search-modal');
+    const searchInput = document.getElementById('search-input');
+    const searchResults = document.getElementById('search-results');
+
+    document.getElementById('search-open-btn').addEventListener('click', () => {
+      searchModal.classList.remove('hidden');
+      searchModal.classList.add('flex');
+      searchInput.focus();
+    });
+
+    document.getElementById('search-close-btn').addEventListener('click', () => {
+      searchModal.classList.add('hidden');
+      searchModal.classList.remove('flex');
+    });
+
+    searchInput.addEventListener('input', (e) => {
+      const q = e.target.value.toLowerCase().trim();
+      if (!q) {
+        searchResults.innerHTML = '';
+        return;
+      }
+      const matches = PRODUCTS.filter(
+        (p) => p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q)
+      );
+      if (matches.length === 0) {
+        searchResults.innerHTML = `<p class="text-xs text-muted py-4">No creations matching "${e.target.value}".</p>`;
+        return;
+      }
+      searchResults.innerHTML = matches.map((m) => `
+        <div onclick="openQuickView('${m.id}'); searchModal.classList.add('hidden');" class="flex items-center justify-between p-3 rounded-xl hover:bg-surface cursor-pointer transition-colors">
+          <div class="flex items-center space-x-4">
+            <img src="${m.image}" alt="${m.name}" class="w-12 h-12 rounded-lg object-cover" />
+            <div>
+              <p class="font-serif text-lg text-alabaster">${m.name}</p>
+              <p class="text-[10px] uppercase tracking-widest text-muted">${m.category}</p>
+            </div>
+          </div>
+          <span class="text-xs text-champagne">${formatUSD(m.price)}</span>
+        </div>
+      `).join('');
+    });
+
+    // Newsletter Signup Feedback
+    document.getElementById('newsletter-form').addEventListener('submit', (e) => {
       e.preventDefault();
-      const p = posFromEvent(e);
-      // line between last and current
-      const steps = Math.max(1, Math.hypot(p.x - lastX, p.y - lastY) / 2);
-      for (let i = 1; i <= steps; i++) {
-        const t = i / steps;
-        paintAt(lastX + (p.x - lastX) * t, lastY + (p.y - lastY) * t);
-      }
-      lastX = p.x; lastY = p.y;
-    }
-    function endDraw() {
-      if (!drawing) return;
-      drawing = false; redrawEditor();
-    }
-    imgCanvas.addEventListener("mousedown", startDraw);
-    imgCanvas.addEventListener("mousemove", moveDraw);
-    window.addEventListener("mouseup", endDraw);
-    imgCanvas.addEventListener("touchstart", startDraw, { passive: false });
-    imgCanvas.addEventListener("touchmove", moveDraw, { passive: false });
-    imgCanvas.addEventListener("touchend", endDraw);
-
-    $("undoBtn").addEventListener("click", () => {
-      if (!undoStack.length) return;
-      const data = undoStack.pop();
-      const img = new Image();
-      img.onload = () => { maskCanvas.getContext("2d").drawImage(img, 0, 0); redrawEditor(); };
-      img.src = data;
-    });
-    $("clearBtn").addEventListener("click", () => {
-      pushUndo();
-      maskCanvas.getContext("2d").clearRect(0, 0, dispW, dispH);
-      redrawEditor();
-    });
-    $("autoWm").addEventListener("click", () => {
-      pushUndo();
-      const mctx = maskCanvas.getContext("2d");
-      mctx.fillStyle = "#fff";
-      mctx.fillRect(dispW * 0.82, dispH * 0.82, dispW * 0.18, dispH * 0.18);
-      redrawEditor();
-    });
-    imgModeRow.querySelectorAll(".seg").forEach((s) => {
-      s.addEventListener("click", () => {
-        imgModeRow.querySelectorAll(".seg").forEach((x) => x.classList.remove("active"));
-        s.classList.add("active"); mode = s.dataset.mode;
-      });
+      const feedback = document.getElementById('newsletter-feedback');
+      feedback.textContent = 'Welcome to the Maison. Your private invitation is confirmed.';
+      feedback.classList.remove('hidden');
+      e.target.reset();
     });
 
-    $("imgReset").addEventListener("click", () => {
-      origCanvas = null; maskCanvas = null; undoStack = [];
-      imgCanvas.style.display = "none";
-      imgStage.querySelector(".placeholder").style.display = "flex";
-      imgTools.style.display = "none"; imgModeRow.style.display = "none";
-      $("imgRemove").style.display = "none"; $("imgReset").style.display = "none";
-      imgDownload.classList.remove("on"); imgErr("");
+    // Mobile Menu Toggle
+    const mobileMenu = document.getElementById('mobile-menu');
+    document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+      mobileMenu.classList.toggle('hidden');
+    });
+    document.querySelectorAll('.mobile-link').forEach((link) => {
+      link.addEventListener('click', () => mobileMenu.classList.add('hidden'));
     });
 
-    async function getSession(onProgress) {
-      if (session) return session;
-      const resp = await fetch(MODEL_URL);
-      if (!resp.ok) throw new Error("model " + resp.status);
-      const total = +resp.headers.get("content-length") || 0;
-      const reader = resp.body.getReader();
-      const chunks = []; let rec = 0;
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        chunks.push(value); rec += value.length;
-        if (total) onProgress(rec / total * 0.95);
-      }
-      const buf = new Uint8Array(rec); let off = 0;
-      for (const c of chunks) { buf.set(c, off); off += c.length; }
-      session = await ort.InferenceSession.create(buf, { executionProviders: ["wasm"] });
-      onProgress(1);
-      return session;
-    }
+    // Intersection Observer for Scroll Reveal Animations
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('visible');
+          }
+        });
+      },
+      { threshold: 0.12 }
+    );
 
-    async function lamaRun(img512, mask512) {
-      const sess = await getSession((p) => { imgProg.style.width = (p * 100).toFixed(0) + "%"; });
-      const id = img512.getContext("2d").getImageData(0, 0, 512, 512).data;
-      const md = mask512.getContext("2d").getImageData(0, 0, 512, 512).data;
-      const im = new Float32Array(3 * 512 * 512);
-      const mk = new Float32Array(512 * 512);
-      for (let i = 0; i < 512 * 512; i++) {
-        im[i] = id[i * 4] / 255;
-        im[i + 512 * 512] = id[i * 4 + 1] / 255;
-        im[i + 2 * 512 * 512] = id[i * 4 + 2] / 255;
-        mk[i] = md[i * 4] > 128 ? 1 : 0;
-      }
-      const out = await sess.run({
-        image: new ort.Tensor("float32", im, [1, 3, 512, 512]),
-        mask: new ort.Tensor("float32", mk, [1, 1, 512, 512]),
-      });
-      const o = out.output.data;
-      const res = new Uint8ClampedArray(512 * 512 * 4);
-      for (let i = 0; i < 512 * 512; i++) {
-        res[i * 4] = clamp(o[i], 0, 255);
-        res[i * 4 + 1] = clamp(o[i + 512 * 512], 0, 255);
-        res[i * 4 + 2] = clamp(o[i + 2 * 512 * 512], 0, 255);
-        res[i * 4 + 3] = 255;
-      }
-      return new ImageData(res, 512, 512);
-    }
-
-    function fastFill(cropCanvas, maskMaskCanvas) {
-      // box-blur the crop, composite only masked area (no AI, instant)
-      const w = cropCanvas.width, h = cropCanvas.height;
-      const ctx = cropCanvas.getContext("2d");
-      const cd = ctx.getImageData(0, 0, w, h);
-      const md = maskMaskCanvas.getContext("2d").getImageData(0, 0, w, h).data;
-      // size the blur kernel to the watermark extent so solid blocks get fully smeared
-      let mw = 0, mh = 0;
-      let minX = Infinity, minY = Infinity, maxX = -1, maxY = -1;
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        if (md[(y * w + x) * 4] > 128) { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
-      }
-      if (maxX >= 0) { mw = maxX - minX; mh = maxY - minY; }
-      const radius = Math.max(4, Math.round(Math.max(mw, mh) / 2));
-      const tmp = document.createElement("canvas"); tmp.width = w; tmp.height = h;
-      const tctx = tmp.getContext("2d");
-      tctx.filter = `blur(${radius}px)`;
-      tctx.drawImage(cropCanvas, 0, 0);
-      tctx.filter = "none";
-      const blurred = tctx.getImageData(0, 0, w, h).data;
-      for (let i = 0; i < w * h; i++) {
-        if (md[i * 4] > 128) { cd.data[i * 4] = blurred[i * 4]; cd.data[i * 4 + 1] = blurred[i * 4 + 1]; cd.data[i * 4 + 2] = blurred[i * 4 + 2]; }
-      }
-      ctx.putImageData(cd, 0, 0);
-    }
-
-    async function removeWatermark() {
-      imgErr("");
-      if (!maskCanvas) return;
-      const mctx = maskCanvas.getContext("2d");
-      const md = mctx.getImageData(0, 0, dispW, dispH).data;
-      let minX = Infinity, minY = Infinity, maxX = -1, maxY = -1;
-      for (let y = 0; y < dispH; y++) for (let x = 0; x < dispW; x++) {
-        if (md[(y * dispW + x) * 4] > 128) { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
-      }
-      if (maxX < 0) { imgErr("Brush over the watermark first."); return; }
-
-      imgProcessing.classList.add("on");
-      imgProcText.textContent = mode === "ai" ? "Loading AI model (one-time)…" : "Removing…";
-      if (mode === "ai") imgProgWrap.style.display = "block"; else imgProgWrap.style.display = "none";
-
-      try {
-        const bw = maxX - minX, bh = maxY - minY;
-        const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
-        let s = Math.max(bw, bh) * 1.3;
-        s = Math.min(s, dispW, dispH);
-        let x0 = clamp(cx - s / 2, 0, dispW - s);
-        let y0 = clamp(cy - s / 2, 0, dispH - s);
-        const natScale = natW / dispW;
-        let nx0 = clamp(Math.round(x0 * natScale), 0, natW);
-        let ny0 = clamp(Math.round(y0 * natScale), 0, natH);
-        let ns = clamp(Math.round(s * natScale), 1, Math.min(natW - nx0, natH - ny0));
-
-        // build natural-resolution crop + mask crop
-        const crop = origCanvas.getContext("2d").getImageData(nx0, ny0, ns, ns);
-        const natMask = document.createElement("canvas"); natMask.width = natW; natMask.height = natH;
-        natMask.getContext("2d").drawImage(maskCanvas, 0, 0, natW, natH);
-        const maskCrop = natMask.getContext("2d").getImageData(nx0, ny0, ns, ns);
-
-        // 512 inputs
-        const i512 = document.createElement("canvas"); i512.width = 512; i512.height = 512;
-        const m512 = document.createElement("canvas"); m512.width = 512; m512.height = 512;
-        i512.getContext("2d").drawImage(cropToCanvas(crop), 0, 0, 512, 512);
-        m512.getContext("2d").drawImage(cropToCanvas(maskCrop), 0, 0, 512, 512);
-
-        let out512;
-        if (mode === "ai") {
-          imgProcText.textContent = "AI is removing the watermark…";
-          out512 = await lamaRun(i512, m512);
-        } else {
-          const i2 = document.createElement("canvas"); i2.width = 512; i2.height = 512;
-          i2.getContext("2d").drawImage(i512, 0, 0);
-          const m2 = document.createElement("canvas"); m2.width = 512; m2.height = 512;
-          m2.getContext("2d").drawImage(m512, 0, 0);
-          fastFill(i2, m2);
-          out512 = i2.getContext("2d").getImageData(0, 0, 512, 512);
-        }
-
-        // scale 512 result back to ns x ns (via a temp canvas — drawImage needs a canvas, not ImageData)
-        const tmp512 = document.createElement("canvas"); tmp512.width = 512; tmp512.height = 512;
-        tmp512.getContext("2d").putImageData(out512, 0, 0);
-        const outNs = document.createElement("canvas"); outNs.width = ns; outNs.height = ns;
-        outNs.getContext("2d").drawImage(tmp512, 0, 0, ns, ns);
-
-        // composite only masked area into a copy of orig
-        const result = document.createElement("canvas"); result.width = natW; result.height = natH;
-        const rctx = result.getContext("2d");
-        rctx.drawImage(origCanvas, 0, 0);
-        const rImg = rctx.getImageData(nx0, ny0, ns, ns);
-        const mc = maskCrop.data;
-        const oN = outNs.getContext("2d").getImageData(0, 0, ns, ns).data;
-        for (let i = 0; i < ns * ns; i++) {
-          if (mc[i * 4] > 128) { rImg.data[i * 4] = oN[i * 4]; rImg.data[i * 4 + 1] = oN[i * 4 + 1]; rImg.data[i * 4 + 2] = oN[i * 4 + 2]; }
-        }
-        rctx.putImageData(rImg, nx0, ny0);
-
-        result.toBlob((blob) => {
-          const url = URL.createObjectURL(blob);
-          imgDownload.href = url;
-          imgDownload.classList.add("on");
-          imgProcessing.classList.remove("on");
-        }, "image/png");
-      } catch (e) {
-        console.error("Watermark removal failed:", e && (e.stack || e.message || e));
-        imgProcessing.classList.remove("on");
-        imgErr("Could not process. If the AI model failed to load, try Fast mode, or another image.");
-      }
-    }
-
-    function cropToCanvas(imageData) {
-      const c = document.createElement("canvas"); c.width = imageData.width; c.height = imageData.height;
-      c.getContext("2d").putImageData(imageData, 0, 0); return c;
-    }
-
-    $("imgRemove").addEventListener("click", removeWatermark);
-
-    /* ============================================================
-       VIDEO TAB
-       ============================================================ */
-    const vidStage = $("vidStage"), vidEl = $("vidCanvas"), vidFile = $("vidFile");
-    const vidRegion = $("vidRegion"), vidMethodRow = $("vidMethodRow"), vidTools = $("vidTools");
-    const vidProcessing = $("vidProcessing"), vidProcText = $("vidProcText");
-    const vidError = $("vidError"), vidDownload = $("vidDownload");
-    const vidStrength = $("vidStrength"), vidColor = $("vidColor");
-    let vidMethod = "blur";
-    let vidURL = null, vW = 0, vH = 0, vDispW = 0, vDispH = 0;
-    let box = null; // {x,y,w,h} in displayed-region-canvas coords
-    let drawingBox = false, boxStart = null;
-
-    function vidErr(m) { vidError.textContent = m || ""; }
-    function openVidPicker() { vidFile.click(); }
-    vidStage.addEventListener("click", () => { if (!vidURL) openVidPicker(); });
-    vidStage.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !vidURL) { e.preventDefault(); openVidPicker(); } });
-    $("vidSelect").addEventListener("click", openVidPicker);
-    vidFile.addEventListener("change", (e) => { if (e.target.files[0]) loadVideo(e.target.files[0]); });
-
-    function loadVideo(file) {
-      if (!file.type.startsWith("video/")) { vidErr("Please choose a video file."); return; }
-      vidErr("");
-      if (vidURL) URL.revokeObjectURL(vidURL);
-      vidURL = URL.createObjectURL(file);
-      vidEl.src = vidURL;
-      vidEl.addEventListener("loadedmetadata", () => {
-        vW = vidEl.videoWidth; vH = vidEl.videoHeight;
-        const sc = Math.min(440 / vW, 460 / vH, 1);
-        vDispW = Math.round(vW * sc); vDispH = Math.round(vH * sc);
-        vidEl.style.display = "block";
-        vidStage.querySelector(".placeholder").style.display = "none";
-        // region editor canvas
-        vidRegion.width = vDispW; vidRegion.height = vDispH;
-        vidRegion.style.display = "block";
-        vidMethodRow.style.display = "flex"; vidTools.style.display = "flex";
-        $("vidProcess").style.display = "flex"; $("vidReset").style.display = "flex";
-        vidDownload.classList.remove("on");
-        box = null;
-        drawRegion();
-      }, { once: true });
-    }
-
-    function drawRegion() {
-      const ctx = vidRegion.getContext("2d");
-      ctx.clearRect(0, 0, vDispW, vDispH);
-      // show current frame
-      try { ctx.drawImage(vidEl, 0, 0, vDispW, vDispH); } catch (e) {}
-      if (box) {
-        ctx.strokeStyle = "#007AFF"; ctx.lineWidth = 2;
-        ctx.setLineDash([6, 4]);
-        ctx.strokeRect(box.x, box.y, box.w, box.h);
-        ctx.setLineDash([]);
-        ctx.fillStyle = "rgba(0,122,255,0.08)";
-        ctx.fillRect(box.x, box.y, box.w, box.h);
-      }
-    }
-
-    function rpos(e) {
-      const rect = vidRegion.getBoundingClientRect();
-      const cx = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
-      const cy = (e.touches ? e.touches[0].clientY : e.clientY) - rect.top;
-      return { x: cx * (vDispW / rect.width), y: cy * (vDispH / rect.height) };
-    }
-    vidRegion.addEventListener("mousedown", (e) => { e.preventDefault(); drawingBox = true; boxStart = rpos(e); box = { x: boxStart.x, y: boxStart.y, w: 0, h: 0 }; });
-    vidRegion.addEventListener("mousemove", (e) => { if (!drawingBox) return; const p = rpos(e); box = { x: Math.min(boxStart.x, p.x), y: Math.min(boxStart.y, p.y), w: Math.abs(p.x - boxStart.x), h: Math.abs(p.y - boxStart.y) }; drawRegion(); });
-    window.addEventListener("mouseup", () => { if (drawingBox) { drawingBox = false; if (box && (box.w < 4 || box.h < 4)) box = null; drawRegion(); } });
-    vidRegion.addEventListener("touchstart", (e) => { e.preventDefault(); drawingBox = true; boxStart = rpos(e); box = { x: boxStart.x, y: boxStart.y, w: 0, h: 0 }; }, { passive: false });
-    vidRegion.addEventListener("touchmove", (e) => { if (!drawingBox) return; e.preventDefault(); const p = rpos(e); box = { x: Math.min(boxStart.x, p.x), y: Math.min(boxStart.y, p.y), w: Math.abs(p.x - boxStart.x), h: Math.abs(p.y - boxStart.y) }; drawRegion(); }, { passive: false });
-    vidRegion.addEventListener("touchend", () => { if (drawingBox) { drawingBox = false; if (box && (box.w < 4 || box.h < 4)) box = null; drawRegion(); } });
-
-    vidMethodRow.querySelectorAll(".seg[data-method]").forEach((s) => {
-      s.addEventListener("click", () => {
-        vidMethodRow.querySelectorAll(".seg[data-method]").forEach((x) => x.classList.remove("active"));
-        s.classList.add("active"); vidMethod = s.dataset.method;
-      });
+    // Initialize Application
+    window.addEventListener('DOMContentLoaded', () => {
+      renderProducts('All');
+      updateBagUI();
+      document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
     });
-
-    $("vidReset").addEventListener("click", () => {
-      if (vidURL) URL.revokeObjectURL(vidURL);
-      vidURL = null; vidEl.removeAttribute("src"); vidEl.style.display = "none";
-      vidStage.querySelector(".placeholder").style.display = "flex";
-      vidRegion.style.display = "none"; vidMethodRow.style.display = "none"; vidTools.style.display = "none";
-      $("vidProcess").style.display = "none"; $("vidReset").style.display = "none";
-      vidDownload.classList.remove("on"); vidErr(""); box = null;
-    });
-
-    async function processVideo() {
-      vidErr("");
-      if (!vidURL) return;
-      if (!box || box.w < 4 || box.h < 4) { vidErr("Drag a box over the watermark first."); return; }
-
-      vidProcessing.classList.add("on");
-      vidProcText.textContent = "Processing… (plays in real time)";
-
-      // output canvas + capture stream
-      const out = document.createElement("canvas");
-      out.width = vW; out.height = vH;
-      const octx = out.getContext("2d");
-      const fps = vidEl.videoHeight ? 30 : 30;
-      const stream = out.captureStream(fps);
-      const chunks = [];
-      let recorder;
-      try {
-        recorder = new MediaRecorder(stream, { mimeType: pickMime() });
-      } catch (e) { recorder = new MediaRecorder(stream); }
-      recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-      const done = new Promise((res) => { recorder.onstop = res; });
-
-      // map displayed box -> natural
-      const sx = vW / vDispW, sy = vH / vDispH;
-      const rx = Math.round(box.x * sx), ry = Math.round(box.y * sy);
-      const rw = Math.round(box.w * sx), rh = Math.round(box.h * sy);
-      const strength = +vidStrength.value;
-      const color = vidColor.value;
-
-      function applyEffect() {
-        // draw full frame
-        octx.drawImage(vidEl, 0, 0, vW, vH);
-        octx.save();
-        octx.beginPath(); octx.rect(rx, ry, rw, rh); octx.clip();
-        if (vidMethod === "blur") {
-          octx.filter = `blur(${strength}px)`;
-          octx.drawImage(vidEl, 0, 0, vW, vH);
-          octx.filter = "none";
-        } else if (vidMethod === "pixelate") {
-          const pw = Math.max(4, Math.round(rw / (strength * 4)));
-          const ph = Math.max(4, Math.round(rh / (strength * 4)));
-          const tmp = document.createElement("canvas"); tmp.width = pw; tmp.height = ph;
-          tmp.getContext("2d").drawImage(vidEl, rx, ry, rw, rh, 0, 0, pw, ph);
-          octx.imageSmoothingEnabled = false;
-          octx.drawImage(tmp, 0, 0, pw, ph, rx, ry, rw, rh);
-          octx.imageSmoothingEnabled = true;
-        } else { // cover
-          octx.fillStyle = color;
-          octx.fillRect(rx, ry, rw, rh);
-        }
-        octx.restore();
-      }
-
-      vidEl.currentTime = 0;
-      await vidEl.play().catch(() => {});
-      recorder.start();
-
-      await new Promise((resolve) => {
-        function step() {
-          if (vidEl.ended || vidEl.currentTime >= (vidEl.duration || 1) - 0.05) { resolve(); return; }
-          applyEffect();
-          vidProcText.textContent = `Processing… ${Math.min(100, Math.round((vidEl.currentTime / (vidEl.duration || 1)) * 100))}%`;
-          requestAnimationFrame(step);
-        }
-        step();
-      });
-
-      vidEl.pause();
-      recorder.stop();
-      await done;
-
-      const blob = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
-      const url = URL.createObjectURL(blob);
-      vidDownload.href = url; vidDownload.classList.add("on");
-      vidProcessing.classList.remove("on");
-      // preview
-      vidEl.pause(); vidEl.src = url; vidEl.load(); vidEl.style.display = "block";
-    }
-
-    function pickMime() {
-      const cands = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
-      for (const c of cands) { try { if (MediaRecorder.isTypeSupported(c)) return c; } catch (e) {} }
-      return "";
-    }
-
-    $("vidProcess").addEventListener("click", processVideo);
   </script>
 </body>
 </html>
